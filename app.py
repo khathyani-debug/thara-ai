@@ -9,7 +9,7 @@ from header import render_logo
 st.set_page_config(page_title=AI_NAME, page_icon="🤖")
 render_logo(AI_NAME)
 
-st.caption("তোমার বন্ধুদের সাথে শেয়ার করার মতো ব্যক্তিগত AI সহকারী।")
+st.caption("An AI that help your daily occurrence.                   Developed by NTX🤍                   ।")
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
