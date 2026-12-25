@@ -9,7 +9,13 @@ st.set_page_config(page_title=AI_NAME, page_icon="🤖")
 st.title(f"🤖 {AI_NAME}")
 st.caption("তোমার বন্ধুদের সাথে শেয়ার করার মতো ব্যক্তিগত AI সহকারী।")
 
-api_key = os.getenv("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
+api_key = os.getenv("GEMINI_API_KEY", "").strip()
+if not api_key:
+    try:
+        api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+    except Exception:
+        api_key = ""
+
 if not api_key:
     st.error("GEMINI_API_KEY সেট করা নেই। Secrets-এ যোগ করো।")
     st.stop()
@@ -34,16 +40,34 @@ if prompt:
     with st.chat_message("user"):
         st.markdown(prompt)
 
+    recent_messages = st.session_state.messages[-12:]
     history_text = "\n".join(
         f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}"
-        for m in st.session_state.messages
+        for m in recent_messages
     )
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=history_text,
-        config=types.GenerateContentConfig(system_instruction=system_instruction),
-    )
-    reply = response.text or "কোনো উত্তর আসেনি।"
+
+    models_to_try = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+    ]
+
+    reply = None
+    last_error = None
+    for model_name in models_to_try:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=history_text,
+                config=types.GenerateContentConfig(system_instruction=system_instruction),
+            )
+            reply = response.text or "কোনো উত্তর আসেনি।"
+            break
+        except Exception as e:
+            last_error = e
+
+    if reply is None:
+        reply = f"উত্তর আনতে সমস্যা হচ্ছে: {last_error}"
 
     st.session_state.messages.append({"role": "assistant", "content": reply})
     with st.chat_message("assistant"):
