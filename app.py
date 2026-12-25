@@ -47,6 +47,7 @@ if prompt:
     )
 
     models_to_try = [
+        "gemini-3.8-flash",
         "gemini-2.5-flash",
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash",
