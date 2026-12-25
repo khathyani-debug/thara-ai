@@ -4,9 +4,11 @@ from google import genai
 from google.genai import types
 
 AI_NAME = "Thara AI"
+from header import render_logo
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖")
-st.title(f"🤖 {AI_NAME}")
+render_logo(AI_NAME)
+
 st.caption("তোমার বন্ধুদের সাথে শেয়ার করার মতো ব্যক্তিগত AI সহকারী।")
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
