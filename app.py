@@ -873,10 +873,8 @@ st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME
 status_toast = st.session_state.pop("status_toast", None)
 if status_toast:
     kind, msg = status_toast
-    if kind == "success":
-        st.success(msg)
-    else:
-        st.info(msg)
+    icon = "✅" if kind == "success" else "ℹ️"
+    st.toast(msg, icon=icon)
 
 messages = active_chat["messages"]
 
