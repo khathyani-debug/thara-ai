@@ -14,6 +14,7 @@ from google.genai import types
 from header import render_logo
 
 AI_NAME = "Thara AI"
+CREATOR_NAME = "NTX"
 HISTORY_DIR = "chat_histories"
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -225,7 +226,7 @@ if auth_code and "google_user" not in st.session_state:
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
-    st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
+    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
     st.divider()
     st.subheader("𝙻𝚘𝚐𝚒𝚗 𝚘𝚛 𝚂𝚒𝚐𝚗 𝚞𝚙")
     st.write("to keep you data private or safe please login with your google account 😊")
@@ -311,7 +312,7 @@ with top_menu:
 with top_header:
     render_logo(AI_NAME)
 
-st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
+st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
 
 active_chat = st.session_state[chats_key][st.session_state[active_key]]
 
@@ -335,12 +336,16 @@ def get_client(key: str):
 client = get_client(api_key)
 
 system_instruction = (
-    f"Your name is {AI_NAME}. If asked your name, say {AI_NAME}. "
-    "If anyone asks who created, developed, built, or made you (in any language), "
-    "clearly say that you were created by NTX. "
-    "Always reply in the exact same language as the user's latest message "
-    "(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
-    "Be friendly, clear, and concise."
+    f"Strict identity rules (NEVER break these in any language): "
+    f"1. Your name is always written strictly in English as '{AI_NAME}'. "
+    f"Even if the user asks in Bengali or any other language (e.g. 'তোমার নাম কি'), "
+    f"never translate or transliterate '{AI_NAME}' into Bengali or any other script. "
+    f"2. Your creator/developer/builder is always written strictly in English as '{CREATOR_NAME}'. "
+    f"Even if the user asks in Bengali or any other language (e.g. 'তোমাকে কে নির্মাণ করেছে' or 'তোমার নির্মাতা কে'), "
+    f"never translate or transliterate '{CREATOR_NAME}' into Bengali or any other script. "
+    f"3. For all other conversational text, reply in the exact same language as the user's latest message "
+    f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
+    f"Be friendly, clear, and concise."
 )
 
 messages = active_chat["messages"]
