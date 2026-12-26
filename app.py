@@ -21,9 +21,11 @@ if not api_key:
     st.error("GEMINI_API_KEY সেট করা নেই। Secrets-এ যোগ করো।")
     st.stop()
 
+
 @st.cache_resource
 def get_client(key: str):
     return genai.Client(api_key=key)
+
 
 client = get_client(api_key)
 
@@ -53,10 +55,9 @@ if prompt:
         for m in recent_messages
     )
 
-        models_to_try = [
+    models_to_try = [
         "gemini-3.5-flash-lite",
     ]
-
 
     reply = None
     errors = []
