@@ -103,14 +103,14 @@ st.markdown(
         word-wrap: break-word;
     }
 
-    /* Facebook-style black verified badge next to PRO Gmail */
-    .pro-email-row {
+    /* Facebook-style black verified badge next to PRO user's name */
+    .pro-name-row {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 0.94rem;
-        font-weight: 600;
-        margin: 0.15rem 0 0.35rem 0;
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0.15rem 0 0.15rem 0;
         word-break: break-word;
     }
     .fb-black-badge {
@@ -238,10 +238,11 @@ FB_BLACK_VERIFIED_SVG = (
 )
 
 
-def render_email_with_badge(email: str, is_pro: bool) -> str:
+def render_name_with_badge(full_name: str, is_pro: bool) -> str:
+    safe_name = (full_name or "User").strip()
     if is_pro:
-        return f'<div class="pro-email-row"><span>{email}</span>{FB_BLACK_VERIFIED_SVG}</div>'
-    return f'<div class="pro-email-row"><span>{email}</span></div>'
+        return f'<div class="pro-name-row"><span>{safe_name}</span>{FB_BLACK_VERIFIED_SVG}</div>'
+    return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
 def get_oauth_config() -> dict:
@@ -447,9 +448,23 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
     )
     info_resp.raise_for_status()
     info = info_resp.json()
-    if not info.get("email"):
+    email = str(info.get("email") or "").strip().lower()
+    if not email:
         raise RuntimeError("Google userinfo failed: email missing.")
-    return info
+
+    first_name = str(info.get("given_name") or "").strip()
+    last_name = str(info.get("family_name") or "").strip()
+    full_name = str(info.get("name") or "").strip()
+    if not full_name:
+        full_name = f"{first_name} {last_name}".strip() or email.split("@")[0]
+
+    return {
+        "email": email,
+        "first_name": first_name,
+        "last_name": last_name,
+        "full_name": full_name,
+        "picture": str(info.get("picture") or "").strip(),
+    }
 
 
 def logout_user() -> None:
@@ -609,13 +624,9 @@ if auth_code and "google_user" not in st.session_state:
         st.query_params.clear()
     else:
         try:
-            with st.spinner("Verifying Google account..."):
+            with st.spinner("Collecting your Google profile & entering Thara AI..."):
                 user_info = exchange_code_for_user(oauth_cfg, auth_code)
-            st.session_state["google_user"] = {
-                "email": user_info.get("email", ""),
-                "name": user_info.get("name") or user_info.get("email", ""),
-                "picture": user_info.get("picture", ""),
-            }
+            st.session_state["google_user"] = user_info
             st.session_state.pop("oauth_state", None)
             st.query_params.clear()
             st.rerun()
@@ -628,7 +639,7 @@ if "google_user" not in st.session_state:
     st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
     st.divider()
     st.subheader("Login or Sign up")
-    st.write("To keep your data private and safe, please log in with your Google account 😊")
+    st.write("Select your Google account to fetch your name and enter Thara AI 😊")
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
     auth_url = build_google_auth_url(oauth_cfg, oauth_state)
     st.link_button("Continue with Google", auth_url, use_container_width=True)
@@ -636,6 +647,7 @@ if "google_user" not in st.session_state:
 
 google_user = st.session_state["google_user"]
 user_email = google_user["email"]
+user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
 user_plan = get_user_plan(user_email)
 media_dir = get_user_media_dir(user_id)
@@ -696,7 +708,8 @@ def open_try_premium_dialog():
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
         with col_info:
-            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+            st.markdown(render_name_with_badge(user_full_name, True), unsafe_allow_html=True)
+            st.caption(user_email)
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
@@ -727,7 +740,8 @@ def open_menu_dialog():
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
         with col_info:
-            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+            st.markdown(render_name_with_badge(user_full_name, True), unsafe_allow_html=True)
+            st.caption(user_email)
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
@@ -737,7 +751,8 @@ def open_menu_dialog():
         st.caption("Plan: **PRO (Unlimited chats & long code)**")
     else:
         used_today = get_daily_usage(user_id)
-        st.markdown(render_email_with_badge(user_email, False), unsafe_allow_html=True)
+        st.markdown(render_name_with_badge(user_full_name, False), unsafe_allow_html=True)
+        st.caption(user_email)
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
     if st.button("Try Premium", type="primary", use_container_width=True):
