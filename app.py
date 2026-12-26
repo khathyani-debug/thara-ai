@@ -111,6 +111,7 @@ st.markdown(
         font-size: 0.94rem;
         font-weight: 600;
         margin: 0.15rem 0 0.35rem 0;
+        word-break: break-word;
     }
     .fb-black-badge {
         display: inline-flex;
@@ -124,6 +125,15 @@ st.markdown(
         width: 20px;
         height: 20px;
         display: block;
+    }
+
+    /* Compact Cancel Premium button on the right corner of verified badge */
+    .st-key-cancel_pro_btn button {
+        border-radius: 999px !important;
+        padding: 0.15rem 0.65rem !important;
+        min-height: 1.9rem !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
     }
 
     /* Gemini-like fixed bottom pill composer */
@@ -288,6 +298,26 @@ def activate_promo_pro(email: str, code_used: str) -> None:
         "plan": "pro",
         "promo_code": code_used,
         "activated_at": datetime.now().isoformat(),
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(subs, f, ensure_ascii=False, indent=2)
+
+
+def cancel_pro_subscription(email: str) -> None:
+    normalized = (email or "").strip().lower()
+    path = get_subscriptions_file()
+    subs = {}
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    subs = data
+        except Exception:
+            subs = {}
+    subs[normalized] = {
+        "plan": "free",
+        "cancelled_at": datetime.now().isoformat(),
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(subs, f, ensure_ascii=False, indent=2)
@@ -663,11 +693,15 @@ system_instruction = (
 @st.dialog("Try Premium")
 def open_try_premium_dialog():
     if user_plan == "pro":
-        st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+        col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
+        with col_info:
+            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+        with col_cancel:
+            if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
+                cancel_pro_subscription(user_email)
+                st.session_state["show_premium_dialog"] = False
+                st.rerun()
         st.success("Premium is active: Unlimited chats & long code enabled.")
-        if st.button("Close", use_container_width=True):
-            st.session_state["show_premium_dialog"] = False
-            st.rerun()
         return
 
     if st.button("Purchase Premium", use_container_width=True):
@@ -689,7 +723,13 @@ def open_try_premium_dialog():
 @st.dialog("Menu & Chat History")
 def open_menu_dialog():
     if user_plan == "pro":
-        st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+        col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
+        with col_info:
+            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+        with col_cancel:
+            if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
+                cancel_pro_subscription(user_email)
+                st.rerun()
         st.caption("Plan: **PRO (Unlimited chats & long code)**")
     else:
         used_today = get_daily_usage(user_id)
