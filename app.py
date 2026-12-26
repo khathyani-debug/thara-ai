@@ -461,6 +461,7 @@ def logout_user() -> None:
     st.session_state.pop("pending_attachment", None)
     st.session_state.pop("pending_voice", None)
     st.session_state.pop("show_premium_dialog", None)
+    st.session_state.pop("status_toast", None)
     st.query_params.clear()
     st.rerun()
 
@@ -700,6 +701,7 @@ def open_try_premium_dialog():
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
                 st.session_state["show_premium_dialog"] = False
+                st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
         st.success("Premium is active: Unlimited chats & long code enabled.")
         return
@@ -714,7 +716,7 @@ def open_try_premium_dialog():
         if promo_input.strip() == PROMO_CODE:
             activate_promo_pro(user_email, PROMO_CODE)
             st.session_state["show_premium_dialog"] = False
-            st.success("Promo code applied! Premium activated.")
+            st.session_state["status_toast"] = ("success", "Successfully purchased premium")
             st.rerun()
         else:
             st.error("Invalid promo code.")
@@ -729,6 +731,8 @@ def open_menu_dialog():
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
+                st.session_state["show_premium_dialog"] = False
+                st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
         st.caption("Plan: **PRO (Unlimited chats & long code)**")
     else:
@@ -865,6 +869,14 @@ with top_header:
     render_logo(AI_NAME)
 
 st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
+
+status_toast = st.session_state.pop("status_toast", None)
+if status_toast:
+    kind, msg = status_toast
+    if kind == "success":
+        st.success(msg)
+    else:
+        st.info(msg)
 
 messages = active_chat["messages"]
 
