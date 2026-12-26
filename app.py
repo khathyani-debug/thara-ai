@@ -3,6 +3,7 @@ import os
 import uuid
 from datetime import datetime
 import streamlit as st
+import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 from header import render_logo
@@ -10,21 +11,31 @@ from header import render_logo
 AI_NAME = "Thara AI"
 HISTORY_FILE = "chat_history.json"
 
-st.set_page_config(page_title=AI_NAME, page_icon="🤖")
+st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
-# Top row: Logo on left, Three-dot (⋮) menu on right
-top_left, top_right = st.columns([0.86, 0.14], vertical_alignment="center")
-with top_left:
-    render_logo(AI_NAME)
-with top_right:
-    menu_popover = st.popover("⋮")
-
-st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
-
-# Chat bubble alignment: User right, AI left
+# Fixed top-left hamburger (☰) button + chat bubble alignment
 st.markdown(
     """
     <style>
+    /* Fixed ☰ button at top-left (arrow position) */
+    div.stButton > button[kind="secondary"]#thara-menu-btn,
+    .thara-hamburger-wrap button {
+        position: fixed !important;
+        top: 12px !important;
+        left: 14px !important;
+        z-index: 999999 !important;
+        width: 44px !important;
+        height: 44px !important;
+        border-radius: 10px !important;
+        font-size: 20px !important;
+        padding: 0 !important;
+        background: rgba(255, 255, 255, 0.92) !important;
+        color: #111827 !important;
+        border: 1px solid rgba(0, 0, 0, 0.14) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+    }
+
+    /* Chat bubble alignment: User right, AI left */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         flex-direction: row-reverse;
         text-align: right;
@@ -104,8 +115,57 @@ if "active_chat_id" not in st.session_state or st.session_state.active_chat_id n
 
 active_chat = st.session_state.chats[st.session_state.active_chat_id]
 
-with menu_popover:
-    st.markdown("**মেনু**")
+# Top-left hamburger button using HTML/JS to toggle Streamlit's sidebar cleanly
+components.html(
+    """
+    <script>
+    (function() {
+        const doc = window.parent.document;
+        const existing = doc.getElementById("thara-hamburger-btn");
+        if (existing) existing.remove();
+
+        const btn = doc.createElement("button");
+        btn.id = "thara-hamburger-btn";
+        btn.innerHTML = "&#9776;";
+        btn.title = "মেনু ও চ্যাট হিস্টোরি";
+        btn.style.cssText = `
+            position: fixed;
+            top: 56px;
+            left: 14px;
+            z-index: 999999;
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            border: 1px solid rgba(0,0,0,0.16);
+            background: rgba(255,255,255,0.95);
+            color: #111827;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        `;
+
+        btn.onclick = function() {
+            const toggleBtn =
+                doc.querySelector('[data-testid="stSidebarCollapseButton"] button') ||
+                doc.querySelector('[data-testid="collapsedControl"] button') ||
+                doc.querySelector('button[aria-label="Open sidebar"]') ||
+                doc.querySelector('button[aria-label="Close sidebar"]');
+            if (toggleBtn) toggleBtn.click();
+        };
+
+        doc.body.appendChild(btn);
+    })();
+    </script>
+    """,
+    height=0,
+)
+
+with st.sidebar:
+    st.markdown("### মেনু")
     if st.button("➕ নতুন চ্যাট", use_container_width=True):
         new_id = create_new_chat(st.session_state.chats)
         st.session_state.active_chat_id = new_id
@@ -127,7 +187,7 @@ with menu_popover:
         st.rerun()
 
     st.divider()
-    st.markdown("**চ্যাট হিস্টোরি**")
+    st.markdown("### চ্যাট হিস্টোরি")
     ordered_ids = list(reversed(list(st.session_state.chats.keys())))
     for cid in ordered_ids:
         item = st.session_state.chats[cid]
@@ -140,6 +200,10 @@ with menu_popover:
         ):
             st.session_state.active_chat_id = cid
             st.rerun()
+
+# Header & Logo
+render_logo(AI_NAME)
+st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
