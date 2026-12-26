@@ -34,7 +34,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.6rem !important;
-        padding-bottom: 6.6rem !important;
+        padding-bottom: 6.8rem !important;
     }
 
     /* Fixed three-dot menu button at top-left while scrolling */
@@ -117,7 +117,6 @@ st.markdown(
         }
     }
 
-    /* Keep columns side-by-side even on mobile */
     .st-key-pill_wrap [data-testid="stHorizontalBlock"] {
         display: flex !important;
         flex-direction: row !important;
@@ -139,9 +138,6 @@ st.markdown(
         margin: 0 !important;
         background: transparent !important;
     }
-    .st-key-pill_wrap [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
-        gap: 0.2rem !important;
-    }
     .st-key-pill_wrap .stTextInput,
     .st-key-pill_wrap .stTextInput > div,
     .st-key-pill_wrap .stTextInput input {
@@ -161,27 +157,8 @@ st.markdown(
         }
     }
 
-    /* Plus button */
-    .st-key-composer_plus_btn button {
-        border: none !important;
-        background: transparent !important;
-        box-shadow: none !important;
-        color: #1f2937 !important;
-        font-size: 1.55rem !important;
-        font-weight: 300 !important;
-        width: 2.5rem !important;
-        height: 2.5rem !important;
-        padding: 0 !important;
-        border-radius: 999px !important;
-    }
-    @media (prefers-color-scheme: dark) {
-        .st-key-composer_plus_btn button {
-            color: #e5e7eb !important;
-        }
-    }
-
-    /* Mic button inside pill */
-    .st-key-pill_wrap button[kind="secondary"] {
+    .st-key-composer_plus_btn button,
+    .st-key-composer_mic_btn button {
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
@@ -189,10 +166,9 @@ st.markdown(
         height: 2.5rem !important;
         padding: 0 !important;
         border-radius: 999px !important;
-        font-size: 1.2rem !important;
+        font-size: 1.35rem !important;
     }
 
-    /* Light-blue circular voice/send button on the right */
     .st-key-pill_wrap button[kind="primaryFormSubmit"],
     .st-key-pill_wrap button[data-testid="stBaseButton-primaryFormSubmit"] {
         background: #dcebff !important;
@@ -381,6 +357,115 @@ def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes 
     return None, "\n".join(errors)
 
 
+def send_turn(
+    client: genai.Client,
+    system_instruction: str,
+    user_id: str,
+    media_dir: str,
+    chats: dict,
+    active_chat: dict,
+    user_text: str,
+    attachment: dict | None = None,
+    voice: dict | None = None,
+) -> None:
+    messages = active_chat["messages"]
+    clean_text = (user_text or "").strip()
+    audio_path = None
+    image_path = None
+    gemini_parts = []
+
+    if voice:
+        audio_bytes = voice["bytes"]
+        audio_mime = voice.get("mime") or "audio/wav"
+        ext = "wav" if "wav" in audio_mime else "ogg"
+        audio_path = os.path.join(media_dir, f"voice_{uuid.uuid4().hex[:8]}.{ext}")
+        with open(audio_path, "wb") as f:
+            f.write(audio_bytes)
+        gemini_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+        if not clean_text:
+            clean_text = "Listen to this voice message and reply clearly."
+
+    if attachment:
+        file_bytes = attachment["bytes"]
+        file_mime = attachment.get("mime") or "application/octet-stream"
+        fname = attachment.get("name") or "file"
+        ext = fname.split(".")[-1].lower() if "." in fname else "bin"
+        saved_path = os.path.join(media_dir, f"upload_{uuid.uuid4().hex[:8]}.{ext}")
+        with open(saved_path, "wb") as f:
+            f.write(file_bytes)
+        if file_mime.startswith("image/"):
+            image_path = saved_path
+        gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
+        if not clean_text:
+            clean_text = f"Read and explain {fname}."
+
+    user_msg = {"role": "user", "content": clean_text}
+    if audio_path:
+        user_msg["audio_path"] = audio_path
+    if image_path:
+        user_msg["image_path"] = image_path
+
+    messages.append(user_msg)
+    if active_chat["title"] == "New Chat":
+        active_chat["title"] = clean_text[:28] + ("..." if len(clean_text) > 28 else "")
+    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+    save_all_chats(user_id, chats)
+
+    img_prompt = extract_image_prompt(clean_text) if not gemini_parts else None
+
+    if img_prompt:
+        with st.spinner("Generating image..."):
+            img_bytes, img_err = generate_image_bytes(client, img_prompt)
+        if img_bytes:
+            gen_path = os.path.join(media_dir, f"gen_{uuid.uuid4().hex[:8]}.png")
+            with open(gen_path, "wb") as f:
+                f.write(img_bytes)
+            reply_text = f"Generated image for: **{img_prompt}**"
+            messages.append({"role": "assistant", "content": reply_text, "image_path": gen_path})
+        else:
+            messages.append({"role": "assistant", "content": f"Failed to generate image:\n{img_err}"})
+    else:
+        recent_messages = messages[-8:]
+        history_lines = [
+            f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
+            for m in recent_messages[:-1]
+        ]
+        contents_payload = []
+        if history_lines:
+            contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
+        contents_payload.append(f"Current user message: {clean_text}")
+        contents_payload.extend(gemini_parts)
+
+        models_to_try = ["gemini-3.5-flash-lite"]
+        reply = None
+        errors = []
+        for model_name in models_to_try:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents_payload,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        max_output_tokens=800,
+                    ),
+                )
+                text = (getattr(response, "text", None) or "").strip()
+                if text:
+                    reply = text
+                    break
+                errors.append(f"{model_name}: empty response")
+            except Exception as e:
+                errors.append(f"{model_name}: {e}")
+
+        if reply is None:
+            reply = "Failed to get a response:\n" + "\n".join(errors)
+
+        messages.append({"role": "assistant", "content": reply})
+
+    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+    save_all_chats(user_id, chats)
+
+
 # --- Google OAuth Gate ---
 oauth_cfg = get_oauth_config()
 if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
@@ -446,95 +531,6 @@ if not st.session_state[chats_key]:
 if active_key not in st.session_state or st.session_state[active_key] not in st.session_state[chats_key]:
     st.session_state[active_key] = next(iter(st.session_state[chats_key]))
 
-
-@st.dialog("Menu & Chat History")
-def open_menu_dialog():
-    st.caption(f"Signed in as: `{google_user['name']}` ({user_email})")
-    st.caption(f"File key: `{user_id}`")
-
-    if st.button("🚪 Logout", use_container_width=True):
-        logout_user()
-
-    st.divider()
-
-    cur_chats = st.session_state[f"chats_{user_id}"]
-    cur_active = st.session_state[f"active_chat_{user_id}"]
-
-    if st.button("➕ New Chat", use_container_width=True):
-        new_id = create_new_chat(user_id, cur_chats)
-        st.session_state[f"active_chat_{user_id}"] = new_id
-        st.rerun()
-
-    if st.button("🗑️ Delete Current Chat", use_container_width=True):
-        del cur_chats[cur_active]
-        save_all_chats(user_id, cur_chats)
-        if not cur_chats:
-            st.session_state[f"active_chat_{user_id}"] = create_new_chat(user_id, cur_chats)
-        else:
-            st.session_state[f"active_chat_{user_id}"] = next(iter(cur_chats))
-        st.rerun()
-
-    if st.button("🧹 Clear All History for This User", use_container_width=True):
-        st.session_state[f"chats_{user_id}"] = {}
-        save_all_chats(user_id, {})
-        st.session_state[f"active_chat_{user_id}"] = create_new_chat(
-            user_id, st.session_state[f"chats_{user_id}"]
-        )
-        st.rerun()
-
-    st.divider()
-    st.markdown("**Saved Chat History**")
-    ordered_ids = list(reversed(list(cur_chats.keys())))
-    for cid in ordered_ids:
-        item = cur_chats[cid]
-        label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
-        is_current = cid == cur_active
-        if st.button(
-            f"{'✅ ' if is_current else '💬 '}{label}",
-            key=f"dialog_chat_{user_id}_{cid}",
-            use_container_width=True,
-        ):
-            st.session_state[f"active_chat_{user_id}"] = cid
-            st.rerun()
-
-
-@st.dialog("Attach Image or Document")
-def open_attach_dialog():
-    file = st.file_uploader(
-        "Choose an image or document",
-        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
-    )
-    if file is not None and st.button("Attach File", use_container_width=True):
-        st.session_state["pending_attachment"] = {
-            "name": file.name,
-            "mime": file.type or "application/octet-stream",
-            "bytes": file.getvalue(),
-        }
-        st.rerun()
-
-
-@st.dialog("Record Voice Message")
-def open_voice_dialog():
-    audio = st.audio_input("Tap to record")
-    if audio is not None and st.button("Attach Voice", use_container_width=True):
-        st.session_state["pending_voice"] = {
-            "mime": audio.type or "audio/wav",
-            "bytes": audio.getvalue(),
-        }
-        st.rerun()
-
-
-# Fixed top-left three-dot menu button (stays visible while scrolling)
-if st.button("⋮", key="open_menu_btn", help="Menu & History"):
-    open_menu_dialog()
-
-# Top header
-_, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
-with top_header:
-    render_logo(AI_NAME)
-
-st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
-
 active_chat = st.session_state[chats_key][st.session_state[active_key]]
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -570,6 +566,132 @@ system_instruction = (
     f"Be friendly, clear, and concise."
 )
 
+
+@st.dialog("Menu & Chat History")
+def open_menu_dialog():
+    st.caption(f"Signed in as: `{google_user['name']}` ({user_email})")
+    st.caption(f"File key: `{user_id}`")
+
+    if st.button("🚪 Logout", use_container_width=True):
+        logout_user()
+
+    st.divider()
+    cur_chats = st.session_state[chats_key]
+    cur_active = st.session_state[active_key]
+
+    if st.button("➕ New Chat", use_container_width=True):
+        new_id = create_new_chat(user_id, cur_chats)
+        st.session_state[active_key] = new_id
+        st.rerun()
+
+    if st.button("🗑️ Delete Current Chat", use_container_width=True):
+        del cur_chats[cur_active]
+        save_all_chats(user_id, cur_chats)
+        if not cur_chats:
+            st.session_state[active_key] = create_new_chat(user_id, cur_chats)
+        else:
+            st.session_state[active_key] = next(iter(cur_chats))
+        st.rerun()
+
+    if st.button("🧹 Clear All History for This User", use_container_width=True):
+        st.session_state[chats_key] = {}
+        save_all_chats(user_id, {})
+        st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
+        st.rerun()
+
+    st.divider()
+    st.markdown("**Saved Chat History**")
+    for cid in reversed(list(cur_chats.keys())):
+        item = cur_chats[cid]
+        label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
+        is_current = cid == cur_active
+        if st.button(
+            f"{'✅ ' if is_current else '💬 '}{label}",
+            key=f"dialog_chat_{user_id}_{cid}",
+            use_container_width=True,
+        ):
+            st.session_state[active_key] = cid
+            st.rerun()
+
+
+@st.dialog("Send Image or Document")
+def open_attach_dialog():
+    file = st.file_uploader(
+        "Choose an image or document",
+        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
+    )
+    caption = st.text_input("Write a message / question (optional)", placeholder="Explain this file...")
+    if file is not None:
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("➤ Send Now", type="primary", use_container_width=True):
+                send_turn(
+                    client,
+                    system_instruction,
+                    user_id,
+                    media_dir,
+                    st.session_state[chats_key],
+                    active_chat,
+                    caption,
+                    attachment={
+                        "name": file.name,
+                        "mime": file.type or "application/octet-stream",
+                        "bytes": file.getvalue(),
+                    },
+                )
+                st.rerun()
+        with c2:
+            if st.button("Attach Only", use_container_width=True):
+                st.session_state["pending_attachment"] = {
+                    "name": file.name,
+                    "mime": file.type or "application/octet-stream",
+                    "bytes": file.getvalue(),
+                }
+                st.rerun()
+
+
+@st.dialog("Record & Send Voice")
+def open_voice_dialog():
+    audio = st.audio_input("Tap to record")
+    note = st.text_input("Add text note (optional)", placeholder="Reply in Bengali...")
+    if audio is not None:
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("➤ Send Voice", type="primary", use_container_width=True):
+                send_turn(
+                    client,
+                    system_instruction,
+                    user_id,
+                    media_dir,
+                    st.session_state[chats_key],
+                    active_chat,
+                    note,
+                    voice={
+                        "mime": audio.type or "audio/wav",
+                        "bytes": audio.getvalue(),
+                    },
+                )
+                st.rerun()
+        with c2:
+            if st.button("Attach Only", use_container_width=True):
+                st.session_state["pending_voice"] = {
+                    "mime": audio.type or "audio/wav",
+                    "bytes": audio.getvalue(),
+                }
+                st.rerun()
+
+
+# Fixed top-left three-dot menu button
+if st.button("⋮", key="open_menu_btn", help="Menu & History"):
+    open_menu_dialog()
+
+# Top header
+_, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
+with top_header:
+    render_logo(AI_NAME)
+
+st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
+
 messages = active_chat["messages"]
 
 for msg in messages:
@@ -581,7 +703,7 @@ for msg in messages:
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
 
-# Compact chips above pill only when a file/voice is attached
+# Pending chips above pill (only if user chose "Attach Only")
 pending_att = st.session_state.get("pending_attachment")
 pending_voice = st.session_state.get("pending_voice")
 if pending_att or pending_voice:
@@ -599,131 +721,44 @@ if pending_att or pending_voice:
             st.session_state.pop("pending_voice", None)
             st.rerun()
 
-# Gemini-style pill composer: [+] [Ask Thara AI...] [🎤] [( ))) / ➤]
-submitted = False
-voice_clicked = False
-typed_text = ""
+# Gemini-style pill composer: [+] [Ask Thara AI...] [🎤] [➤]
 msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
+submitted = False
+typed_text = ""
 
 with st.container(key="pill_wrap"):
-    outer_plus, outer_form_col = st.columns([0.11, 0.89], vertical_alignment="center")
-    with outer_plus:
-        if st.button("＋", key="composer_plus_btn", help="Attach image or document"):
+    c_plus, c_form, c_mic = st.columns([0.11, 0.78, 0.11], vertical_alignment="center")
+    with c_plus:
+        if st.button("＋", key="composer_plus_btn", help="Send image or document"):
             open_attach_dialog()
-    with outer_form_col:
+    with c_form:
         with st.form(key=f"pill_form_{active_key}_{msg_counter}", clear_on_submit=True):
-            f_input, f_mic, f_action = st.columns([0.74, 0.12, 0.14], vertical_alignment="center")
-            with f_input:
+            fc_input, fc_send = st.columns([0.84, 0.16], vertical_alignment="center")
+            with fc_input:
                 typed_text = st.text_input(
                     "Message",
                     placeholder="Ask Thara AI...",
                     label_visibility="collapsed",
                 )
-            with f_mic:
-                voice_clicked = st.form_submit_button("🎤", type="secondary", help="Record voice")
-            with f_action:
+            with fc_send:
                 submitted = st.form_submit_button("➤", type="primary", help="Send message")
-
-if voice_clicked:
-    open_voice_dialog()
+    with c_mic:
+        if st.button("🎤", key="composer_mic_btn", help="Record & send voice"):
+            open_voice_dialog()
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
-    user_text = typed_text.strip()
-    audio_path = None
-    image_path = None
-    gemini_parts = []
-
-    if pending_voice:
-        audio_bytes = pending_voice["bytes"]
-        audio_mime = pending_voice["mime"]
-        ext = "wav" if "wav" in audio_mime else "ogg"
-        audio_path = os.path.join(media_dir, f"voice_{uuid.uuid4().hex[:8]}.{ext}")
-        with open(audio_path, "wb") as f:
-            f.write(audio_bytes)
-        gemini_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
-        if not user_text:
-            user_text = "Listen to this voice message and reply clearly."
-        st.session_state.pop("pending_voice", None)
-
-    if pending_att:
-        file_bytes = pending_att["bytes"]
-        file_mime = pending_att["mime"]
-        fname = pending_att["name"]
-        ext = fname.split(".")[-1].lower() if "." in fname else "bin"
-        saved_path = os.path.join(media_dir, f"upload_{uuid.uuid4().hex[:8]}.{ext}")
-        with open(saved_path, "wb") as f:
-            f.write(file_bytes)
-        if file_mime.startswith("image/"):
-            image_path = saved_path
-        gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
-        if not user_text:
-            user_text = f"Read and explain {fname}."
-        st.session_state.pop("pending_attachment", None)
-
-    user_msg = {"role": "user", "content": user_text}
-    if audio_path:
-        user_msg["audio_path"] = audio_path
-    if image_path:
-        user_msg["image_path"] = image_path
-
-    messages.append(user_msg)
-    if active_chat["title"] == "New Chat":
-        active_chat["title"] = user_text[:28] + ("..." if len(user_text) > 28 else "")
-    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, st.session_state[chats_key])
-
-    img_prompt = extract_image_prompt(user_text) if not gemini_parts else None
-
-    if img_prompt:
-        with st.spinner("Generating image..."):
-            img_bytes, img_err = generate_image_bytes(client, img_prompt)
-        if img_bytes:
-            gen_path = os.path.join(media_dir, f"gen_{uuid.uuid4().hex[:8]}.png")
-            with open(gen_path, "wb") as f:
-                f.write(img_bytes)
-            reply_text = f"Generated image for: **{img_prompt}**"
-            messages.append({"role": "assistant", "content": reply_text, "image_path": gen_path})
-        else:
-            messages.append({"role": "assistant", "content": f"Failed to generate image:\n{img_err}"})
-    else:
-        recent_messages = messages[-8:]
-        history_lines = [
-            f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
-            for m in recent_messages[:-1]
-        ]
-        contents_payload = []
-        if history_lines:
-            contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
-        contents_payload.append(f"Current user message: {user_text}")
-        contents_payload.extend(gemini_parts)
-
-        models_to_try = ["gemini-3.5-flash-lite"]
-        reply = None
-        errors = []
-        for model_name in models_to_try:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents_payload,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        max_output_tokens=800,
-                    ),
-                )
-                text = (getattr(response, "text", None) or "").strip()
-                if text:
-                    reply = text
-                    break
-                errors.append(f"{model_name}: empty response")
-            except Exception as e:
-                errors.append(f"{model_name}: {e}")
-
-        if reply is None:
-            reply = "Failed to get a response:\n" + "\n".join(errors)
-
-        messages.append({"role": "assistant", "content": reply})
-
+    send_turn(
+        client,
+        system_instruction,
+        user_id,
+        media_dir,
+        st.session_state[chats_key],
+        active_chat,
+        typed_text,
+        attachment=pending_att,
+        voice=pending_voice,
+    )
+    st.session_state.pop("pending_attachment", None)
+    st.session_state.pop("pending_voice", None)
     st.session_state[f"msg_counter_{active_key}"] = msg_counter + 1
-    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, st.session_state[chats_key])
     st.rerun()
