@@ -3,7 +3,6 @@ import os
 import uuid
 from datetime import datetime
 import streamlit as st
-import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 from header import render_logo
@@ -13,26 +12,40 @@ HISTORY_FILE = "chat_history.json"
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
-# Fixed top-left hamburger (☰) button + chat bubble alignment
 st.markdown(
     """
     <style>
-    /* Fixed ☰ button at top-left (arrow position) */
-    div.stButton > button[kind="secondary"]#thara-menu-btn,
-    .thara-hamburger-wrap button {
+    /* Hide sidebar completely so everything lives inside ⋮ */
+    [data-testid="stSidebar"],
+    [data-testid="collapsedControl"] {
+        display: none !important;
+    }
+
+    /* Move the ⋮ popover to top-left (arrow position) */
+    [data-testid="stPopover"] {
         position: fixed !important;
-        top: 12px !important;
+        top: 54px !important;
         left: 14px !important;
         z-index: 999999 !important;
-        width: 44px !important;
-        height: 44px !important;
-        border-radius: 10px !important;
-        font-size: 20px !important;
+        width: auto !important;
+    }
+    [data-testid="stPopover"] > button {
+        width: 42px !important;
+        height: 42px !important;
+        min-height: 42px !important;
         padding: 0 !important;
-        background: rgba(255, 255, 255, 0.92) !important;
+        border-radius: 10px !important;
+        font-size: 22px !important;
+        line-height: 1 !important;
+        background: rgba(255, 255, 255, 0.96) !important;
         color: #111827 !important;
-        border: 1px solid rgba(0, 0, 0, 0.14) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+        border: 1px solid rgba(0, 0, 0, 0.16) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+    }
+
+    /* Give header breathing room so ⋮ doesn't overlap title */
+    .block-container {
+        padding-top: 6.2rem !important;
     }
 
     /* Chat bubble alignment: User right, AI left */
@@ -115,57 +128,9 @@ if "active_chat_id" not in st.session_state or st.session_state.active_chat_id n
 
 active_chat = st.session_state.chats[st.session_state.active_chat_id]
 
-# Top-left hamburger button using HTML/JS to toggle Streamlit's sidebar cleanly
-components.html(
-    """
-    <script>
-    (function() {
-        const doc = window.parent.document;
-        const existing = doc.getElementById("thara-hamburger-btn");
-        if (existing) existing.remove();
-
-        const btn = doc.createElement("button");
-        btn.id = "thara-hamburger-btn";
-        btn.innerHTML = "&#9776;";
-        btn.title = "মেনু ও চ্যাট হিস্টোরি";
-        btn.style.cssText = `
-            position: fixed;
-            top: 56px;
-            left: 14px;
-            z-index: 999999;
-            width: 42px;
-            height: 42px;
-            border-radius: 10px;
-            border: 1px solid rgba(0,0,0,0.16);
-            background: rgba(255,255,255,0.95);
-            color: #111827;
-            font-size: 20px;
-            line-height: 1;
-            cursor: pointer;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.14);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        `;
-
-        btn.onclick = function() {
-            const toggleBtn =
-                doc.querySelector('[data-testid="stSidebarCollapseButton"] button') ||
-                doc.querySelector('[data-testid="collapsedControl"] button') ||
-                doc.querySelector('button[aria-label="Open sidebar"]') ||
-                doc.querySelector('button[aria-label="Close sidebar"]');
-            if (toggleBtn) toggleBtn.click();
-        };
-
-        doc.body.appendChild(btn);
-    })();
-    </script>
-    """,
-    height=0,
-)
-
-with st.sidebar:
-    st.markdown("### মেনু")
+menu_popover = st.popover("⋮")
+with menu_popover:
+    st.markdown("**মেনু**")
     if st.button("➕ নতুন চ্যাট", use_container_width=True):
         new_id = create_new_chat(st.session_state.chats)
         st.session_state.active_chat_id = new_id
@@ -187,7 +152,7 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    st.markdown("### চ্যাট হিস্টোরি")
+    st.markdown("**চ্যাট হিস্টোরি**")
     ordered_ids = list(reversed(list(st.session_state.chats.keys())))
     for cid in ordered_ids:
         item = st.session_state.chats[cid]
