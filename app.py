@@ -20,7 +20,7 @@ MEDIA_DIR = "chat_media"
 USAGE_DIR = "user_usage"
 
 PROMO_CODE = "NTX-khathyani"
-FREE_DAILY_MSG_LIMIT = 20
+FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 800
 FREE_CODE_MAX_OUTPUT_TOKENS = 500
 PRO_MAX_OUTPUT_TOKENS = 8192
@@ -103,28 +103,27 @@ st.markdown(
         word-wrap: break-word;
     }
 
-    /* Black verified badge next to PRO Gmail */
+    /* Facebook-style black verified badge next to PRO Gmail */
     .pro-email-row {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 0.9rem;
-        font-weight: 500;
+        font-size: 0.94rem;
+        font-weight: 600;
         margin: 0.15rem 0 0.35rem 0;
     }
-    .black-verified-badge {
+    .fb-black-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 18px;
-        height: 18px;
-        border-radius: 999px;
-        background: #0b0d10;
-        color: #ffffff;
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 1;
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        width: 20px;
+        height: 20px;
+        flex: 0 0 20px;
+    }
+    .fb-black-badge svg {
+        width: 20px;
+        height: 20px;
+        display: block;
     }
 
     /* Gemini-like fixed bottom pill composer */
@@ -218,6 +217,21 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+FB_BLACK_VERIFIED_SVG = (
+    '<span class="fb-black-badge" title="Verified PRO">'
+    '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    '<path fill="#0b0d10" d="M22.25 12c0-1.43-.79-2.67-1.94-3.33.31-1.29.02-2.7-.89-3.61-.91-.91-2.32-1.2-3.61-.89C15.15 3.04 13.91 2.25 12.48 2.25h-.96c-1.43 0-2.67.79-3.33 1.94-1.29-.31-2.7-.02-3.61.89-.91.91-1.2 2.32-.89 3.61C2.54 9.35 1.75 10.59 1.75 12.02v.96c0 1.43.79 2.67 1.94 3.33-.31 1.29-.02 2.7.89 3.61.91.91 2.32 1.2 3.61.89.66 1.15 1.9 1.94 3.33 1.94h.96c1.43 0 2.67-.79 3.33-1.94 1.29.31 2.7.02 3.61-.89.91-.91 1.2-2.32.89-3.61 1.15-.66 1.94-1.9 1.94-3.33v-.96z"/>'
+    '<path fill="#ffffff" d="M10.45 16.45l-3.25-3.25 1.45-1.45 1.8 1.8 4.8-4.8 1.45 1.45-6.25 6.25z"/>'
+    "</svg>"
+    "</span>"
+)
+
+
+def render_email_with_badge(email: str, is_pro: bool) -> str:
+    if is_pro:
+        return f'<div class="pro-email-row"><span>{email}</span>{FB_BLACK_VERIFIED_SVG}</div>'
+    return f'<div class="pro-email-row"><span>{email}</span></div>'
 
 
 def get_oauth_config() -> dict:
@@ -416,6 +430,7 @@ def logout_user() -> None:
     st.session_state.pop("oauth_state", None)
     st.session_state.pop("pending_attachment", None)
     st.session_state.pop("pending_voice", None)
+    st.session_state.pop("menu_view", None)
     st.query_params.clear()
     st.rerun()
 
@@ -645,48 +660,48 @@ system_instruction = (
 )
 
 
-@st.dialog("Try Premium")
-def open_try_premium_dialog():
-    if user_plan == "pro":
-        st.markdown(
-            f'<div class="pro-email-row"><span>{user_email}</span>'
-            f'<span class="black-verified-badge" title="Verified PRO">✓</span></div>',
-            unsafe_allow_html=True,
-        )
-        st.success("Premium is active: Unlimited chats & long code enabled.")
-        return
-
-    if st.button("Purchase Premium", use_container_width=True):
-        st.info("Coming soon.")
-
-    st.divider()
-    st.markdown("**Promo Code**")
-    promo_input = st.text_input("Enter promo code", placeholder="Enter promo code")
-    if st.button("Apply Promo Code", type="primary", use_container_width=True):
-        if promo_input.strip() == PROMO_CODE:
-            activate_promo_pro(user_email, PROMO_CODE)
-            st.success("Promo code applied! Premium activated.")
-            st.rerun()
-        else:
-            st.error("Invalid promo code.")
-
-
 @st.dialog("Menu & Chat History")
 def open_menu_dialog():
+    view = st.session_state.get("menu_view", "main")
+
+    if view == "premium":
+        if st.button("← Back to Menu", use_container_width=True):
+            st.session_state["menu_view"] = "main"
+            st.rerun()
+
+        st.subheader("Try Premium")
+        if user_plan == "pro":
+            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+            st.success("Premium is active: Unlimited chats & long code enabled.")
+            return
+
+        if st.button("Purchase Premium", use_container_width=True):
+            pass
+
+        st.divider()
+        st.markdown("**Promo Code**")
+        promo_input = st.text_input("Enter promo code", placeholder="Enter promo code")
+        if st.button("Apply Promo Code", type="primary", use_container_width=True):
+            if promo_input.strip() == PROMO_CODE:
+                activate_promo_pro(user_email, PROMO_CODE)
+                st.session_state["menu_view"] = "main"
+                st.success("Promo code applied! Premium activated.")
+                st.rerun()
+            else:
+                st.error("Invalid promo code.")
+        return
+
     if user_plan == "pro":
-        st.markdown(
-            f'<div class="pro-email-row"><span>{user_email}</span>'
-            f'<span class="black-verified-badge" title="Verified PRO">✓</span></div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
         st.caption("Plan: **PRO (Unlimited chats & long code)**")
     else:
         used_today = get_daily_usage(user_id)
-        st.caption(f"Gmail: `{user_email}`")
+        st.markdown(render_email_with_badge(user_email, False), unsafe_allow_html=True)
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
     if st.button("Try Premium", type="primary", use_container_width=True):
-        open_try_premium_dialog()
+        st.session_state["menu_view"] = "premium"
+        st.rerun()
 
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
@@ -801,6 +816,7 @@ def open_voice_dialog():
 
 # Fixed top-left three-dot menu button
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
+    st.session_state["menu_view"] = "main"
     open_menu_dialog()
 
 # Top header
