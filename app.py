@@ -55,13 +55,6 @@ st.markdown(
         max-width: 82%;
         margin-right: auto;
     }
-    [data-testid="stChatMessageAvatarUser"] img,
-    [data-testid="stChatMessageAvatarAssistant"] img {
-        width: 36px !important;
-        height: 36px !important;
-        object-fit: cover !important;
-        border-radius: 50% !important;
-    }
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
     [data-testid="stChatMessageContent"] ul,
@@ -195,13 +188,6 @@ def logout_user() -> None:
     st.rerun()
 
 
-def resolve_user_avatar(picture_url: str):
-    url = (picture_url or "").strip()
-    if url.startswith(("https://", "http://")):
-        return url
-    return "🧑"
-
-
 # --- Google OAuth Gate ---
 oauth_cfg = get_oauth_config()
 if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
@@ -251,8 +237,6 @@ if "google_user" not in st.session_state:
 
 google_user = st.session_state["google_user"]
 user_email = google_user["email"]
-user_avatar = resolve_user_avatar(google_user.get("picture", ""))
-ai_avatar = "🤖"
 user_id = email_to_google_key(user_email)
 
 chats_key = f"chats_{user_id}"
@@ -367,9 +351,7 @@ system_instruction = (
 messages = active_chat["messages"]
 
 for msg in messages:
-    role = msg["role"]
-    avatar = user_avatar if role == "user" else ai_avatar
-    with st.chat_message(role, avatar=avatar):
+    with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
 prompt = st.chat_input("কিছু জিজ্ঞেস করো...")
@@ -380,7 +362,7 @@ if prompt:
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
 
-    with st.chat_message("user", avatar=user_avatar):
+    with st.chat_message("user"):
         st.markdown(prompt)
 
     recent_messages = messages[-8:]
@@ -420,5 +402,5 @@ if prompt:
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
 
-    with st.chat_message("assistant", avatar=ai_avatar):
+    with st.chat_message("assistant"):
         st.markdown(reply)
