@@ -10,6 +10,51 @@ st.set_page_config(page_title=AI_NAME, page_icon="🤖")
 render_logo(AI_NAME)
 st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
 
+# Chat bubble alignment: User right, AI left
+st.markdown(
+    """
+    <style>
+    /* User message -> right side */
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+        flex-direction: row-reverse;
+        text-align: right;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+        background-color: #1f4e78;
+        color: #ffffff;
+        border-radius: 16px 16px 4px 16px;
+        padding: 10px 14px;
+        max-width: 82%;
+        margin-left: auto;
+    }
+
+    /* Assistant message -> left side */
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
+        flex-direction: row;
+        text-align: left;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
+        background-color: rgba(128, 128, 128, 0.16);
+        border-radius: 16px 16px 16px 4px;
+        padding: 10px 14px;
+        max-width: 82%;
+        margin-right: auto;
+    }
+
+    /* Keep code blocks & lists readable inside bubbles */
+    [data-testid="stChatMessageContent"] p,
+    [data-testid="stChatMessageContent"] pre,
+    [data-testid="stChatMessageContent"] ul,
+    [data-testid="stChatMessageContent"] ol {
+        margin-bottom: 0.35rem;
+        text-align: left;
+        word-wrap: break-word;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
     try:
