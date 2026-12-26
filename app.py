@@ -128,7 +128,7 @@ def save_all_chats(user_key: str, chats: dict) -> None:
 def create_new_chat(user_key: str, chats: dict) -> str:
     chat_id = str(uuid.uuid4())[:8]
     chats[chat_id] = {
-        "title": "নতুন চ্যাট",
+        "title": "New Chat",
         "updated_at": datetime.now().strftime("%d %b %H:%M"),
         "messages": [],
     }
@@ -191,7 +191,7 @@ def logout_user() -> None:
 # --- Google OAuth Gate ---
 oauth_cfg = get_oauth_config()
 if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
-    st.error("Google OAuth Secrets সেট করা নেই। `[google_oauth]`-এ `client_id`, `client_secret`, `redirect_uri` যোগ করো।")
+    st.error("Google OAuth Secrets are not set. Add `client_id`, `client_secret`, and `redirect_uri` under `[google_oauth]`.")
     st.stop()
 
 query_params = st.query_params
@@ -200,17 +200,17 @@ auth_code = query_params.get("code", "")
 returned_state = query_params.get("state", "")
 
 if oauth_error:
-    st.error(f"Google লগইন বাতিল বা ব্যর্থ হয়েছে: {oauth_error}")
+    st.error(f"Google login was cancelled or failed: {oauth_error}")
     st.query_params.clear()
 
 if auth_code and "google_user" not in st.session_state:
     expected_state = st.session_state.get("oauth_state")
     if expected_state and returned_state and returned_state != expected_state:
-        st.error("OAuth state যাচাই করা যায়নি। আবার লগইন করো।")
+        st.error("OAuth state verification failed. Please log in again.")
         st.query_params.clear()
     else:
         try:
-            with st.spinner("Google অ্যাকাউন্ট যাচাই হচ্ছে..."):
+            with st.spinner("Verifying Google account..."):
                 user_info = exchange_code_for_user(oauth_cfg, auth_code)
             st.session_state["google_user"] = {
                 "email": user_info.get("email", ""),
@@ -221,15 +221,15 @@ if auth_code and "google_user" not in st.session_state:
             st.query_params.clear()
             st.rerun()
         except Exception as e:
-            st.error(f"Google লগইন সম্পন্ন করা যায়নি: {e}")
+            st.error(f"Failed to complete Google login: {e}")
             st.query_params.clear()
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
     st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
     st.divider()
-    st.subheader("𝙻𝚘𝚐𝚒𝚗 𝚘𝚛 𝚂𝚒𝚐𝚗 𝚞𝚙")
-    st.write("to keep you data private or safe please login with your google account 😊")
+    st.subheader("Login or Sign up")
+    st.write("To keep your data private and safe, please log in with your Google account 😊")
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
     auth_url = build_google_auth_url(oauth_cfg, oauth_state)
     st.link_button("Continue with Google", auth_url, use_container_width=True)
@@ -253,10 +253,10 @@ if active_key not in st.session_state or st.session_state[active_key] not in st.
     st.session_state[active_key] = next(iter(st.session_state[chats_key]))
 
 
-@st.dialog("মেনু ও চ্যাট হিস্টোরি")
+@st.dialog("Menu & Chat History")
 def open_menu_dialog():
-    st.caption(f"লগইন করা আছে: `{google_user['name']}` ({user_email})")
-    st.caption(f"ফাইল কি: `{user_id}`")
+    st.caption(f"Signed in as: `{google_user['name']}` ({user_email})")
+    st.caption(f"File key: `{user_id}`")
 
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
@@ -266,12 +266,12 @@ def open_menu_dialog():
     cur_chats = st.session_state[f"chats_{user_id}"]
     cur_active = st.session_state[f"active_chat_{user_id}"]
 
-    if st.button("➕ নতুন চ্যাট", use_container_width=True):
+    if st.button("➕ New Chat", use_container_width=True):
         new_id = create_new_chat(user_id, cur_chats)
         st.session_state[f"active_chat_{user_id}"] = new_id
         st.rerun()
 
-    if st.button("🗑️ বর্তমান চ্যাট মুছুন", use_container_width=True):
+    if st.button("🗑️ Delete Current Chat", use_container_width=True):
         del cur_chats[cur_active]
         save_all_chats(user_id, cur_chats)
         if not cur_chats:
@@ -280,7 +280,7 @@ def open_menu_dialog():
             st.session_state[f"active_chat_{user_id}"] = next(iter(cur_chats))
         st.rerun()
 
-    if st.button("🧹 এই ইউজারের সব হিস্টোরি মুছুন", use_container_width=True):
+    if st.button("🧹 Clear All History for This User", use_container_width=True):
         st.session_state[f"chats_{user_id}"] = {}
         save_all_chats(user_id, {})
         st.session_state[f"active_chat_{user_id}"] = create_new_chat(
@@ -289,11 +289,11 @@ def open_menu_dialog():
         st.rerun()
 
     st.divider()
-    st.markdown("**সংরক্ষিত চ্যাট হিস্টোরি**")
+    st.markdown("**Saved Chat History**")
     ordered_ids = list(reversed(list(cur_chats.keys())))
     for cid in ordered_ids:
         item = cur_chats[cid]
-        label = f"{item.get('title', 'চ্যাট')} ({item.get('updated_at', '')})"
+        label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
         is_current = cid == cur_active
         if st.button(
             f"{'✅ ' if is_current else '💬 '}{label}",
@@ -307,7 +307,7 @@ def open_menu_dialog():
 # Top bar: ⋮ on left, logo/title next to it
 top_menu, top_header = st.columns([0.16, 0.84], vertical_alignment="center")
 with top_menu:
-    if st.button("⋮", key="open_menu_btn", help="মেনু ও হিস্টোরি"):
+    if st.button("⋮", key="open_menu_btn", help="Menu & History"):
         open_menu_dialog()
 with top_header:
     render_logo(AI_NAME)
@@ -324,7 +324,7 @@ if not api_key:
         api_key = ""
 
 if not api_key:
-    st.error("GEMINI_API_KEY সেট করা নেই। Secrets-এ যোগ করো।")
+    st.error("GEMINI_API_KEY is not set. Please add it to Secrets.")
     st.stop()
 
 
@@ -354,10 +354,10 @@ for msg in messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-prompt = st.chat_input("কিছু জিজ্ঞেস করো...")
+prompt = st.chat_input("Ask something...")
 if prompt:
     messages.append({"role": "user", "content": prompt})
-    if active_chat["title"] == "নতুন চ্যাট":
+    if active_chat["title"] == "New Chat":
         active_chat["title"] = prompt[:28] + ("..." if len(prompt) > 28 else "")
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
@@ -396,7 +396,7 @@ if prompt:
             errors.append(f"{model_name}: {e}")
 
     if reply is None:
-        reply = "উত্তর আনতে সমস্যা হচ্ছে:\n" + "\n".join(errors)
+        reply = "Failed to get a response:\n" + "\n".join(errors)
 
     messages.append({"role": "assistant", "content": reply})
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
