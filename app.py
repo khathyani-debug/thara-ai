@@ -53,10 +53,10 @@ if prompt:
         for m in recent_messages
     )
 
-    models_to_try = [
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
+        models_to_try = [
+        "gemini-3.5-flash-lite",
     ]
+
 
     reply = None
     errors = []
