@@ -1,20 +1,30 @@
+import json
 import os
+import uuid
+from datetime import datetime
 import streamlit as st
 from google import genai
 from google.genai import types
 from header import render_logo
 
 AI_NAME = "Thara AI"
+HISTORY_FILE = "chat_history.json"
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖")
-render_logo(AI_NAME)
+
+# Top row: Logo on left, Three-dot (⋮) menu on right
+top_left, top_right = st.columns([0.86, 0.14], vertical_alignment="center")
+with top_left:
+    render_logo(AI_NAME)
+with top_right:
+    menu_popover = st.popover("⋮")
+
 st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
 
 # Chat bubble alignment: User right, AI left
 st.markdown(
     """
     <style>
-    /* User message -> right side */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         flex-direction: row-reverse;
         text-align: right;
@@ -27,8 +37,6 @@ st.markdown(
         max-width: 82%;
         margin-left: auto;
     }
-
-    /* Assistant message -> left side */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
         flex-direction: row;
         text-align: left;
@@ -40,8 +48,6 @@ st.markdown(
         max-width: 82%;
         margin-right: auto;
     }
-
-    /* Keep code blocks & lists readable inside bubbles */
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
     [data-testid="stChatMessageContent"] ul,
@@ -54,6 +60,86 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+def load_all_chats() -> dict:
+    if not os.path.exists(HISTORY_FILE):
+        return {}
+    try:
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_all_chats(chats: dict) -> None:
+    try:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(chats, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def create_new_chat(chats: dict) -> str:
+    chat_id = str(uuid.uuid4())[:8]
+    chats[chat_id] = {
+        "title": "নতুন চ্যাট",
+        "updated_at": datetime.now().strftime("%d %b %H:%M"),
+        "messages": [],
+    }
+    save_all_chats(chats)
+    return chat_id
+
+
+if "chats" not in st.session_state:
+    st.session_state.chats = load_all_chats()
+
+if not st.session_state.chats:
+    first_id = create_new_chat(st.session_state.chats)
+    st.session_state.active_chat_id = first_id
+
+if "active_chat_id" not in st.session_state or st.session_state.active_chat_id not in st.session_state.chats:
+    st.session_state.active_chat_id = next(iter(st.session_state.chats))
+
+active_chat = st.session_state.chats[st.session_state.active_chat_id]
+
+with menu_popover:
+    st.markdown("**মেনু**")
+    if st.button("➕ নতুন চ্যাট", use_container_width=True):
+        new_id = create_new_chat(st.session_state.chats)
+        st.session_state.active_chat_id = new_id
+        st.rerun()
+
+    if st.button("🗑️ বর্তমান চ্যাট মুছুন", use_container_width=True):
+        del st.session_state.chats[st.session_state.active_chat_id]
+        save_all_chats(st.session_state.chats)
+        if not st.session_state.chats:
+            st.session_state.active_chat_id = create_new_chat(st.session_state.chats)
+        else:
+            st.session_state.active_chat_id = next(iter(st.session_state.chats))
+        st.rerun()
+
+    if st.button("🧹 সব হিস্টোরি মুছুন", use_container_width=True):
+        st.session_state.chats = {}
+        save_all_chats(st.session_state.chats)
+        st.session_state.active_chat_id = create_new_chat(st.session_state.chats)
+        st.rerun()
+
+    st.divider()
+    st.markdown("**চ্যাট হিস্টোরি**")
+    ordered_ids = list(reversed(list(st.session_state.chats.keys())))
+    for cid in ordered_ids:
+        item = st.session_state.chats[cid]
+        label = f"{item.get('title', 'চ্যাট')} ({item.get('updated_at', '')})"
+        is_current = cid == st.session_state.active_chat_id
+        if st.button(
+            f"{'✅ ' if is_current else '💬 '}{label}",
+            key=f"chat_btn_{cid}",
+            use_container_width=True,
+        ):
+            st.session_state.active_chat_id = cid
+            st.rerun()
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
@@ -83,20 +169,24 @@ system_instruction = (
     "Be friendly, clear, and concise."
 )
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+messages = active_chat["messages"]
 
-for msg in st.session_state.messages:
+for msg in messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
 prompt = st.chat_input("কিছু জিজ্ঞেস করো...")
 if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    messages.append({"role": "user", "content": prompt})
+    if active_chat["title"] == "নতুন চ্যাট":
+        active_chat["title"] = prompt[:28] + ("..." if len(prompt) > 28 else "")
+    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+    save_all_chats(st.session_state.chats)
+
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    recent_messages = st.session_state.messages[-8:]
+    recent_messages = messages[-8:]
     history_text = "\n".join(
         f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}"
         for m in recent_messages
@@ -129,6 +219,9 @@ if prompt:
     if reply is None:
         reply = "উত্তর আনতে সমস্যা হচ্ছে:\n" + "\n".join(errors)
 
-    st.session_state.messages.append({"role": "assistant", "content": reply})
+    messages.append({"role": "assistant", "content": reply})
+    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+    save_all_chats(st.session_state.chats)
+
     with st.chat_message("assistant"):
         st.markdown(reply)
