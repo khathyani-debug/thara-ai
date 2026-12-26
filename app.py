@@ -17,6 +17,13 @@ AI_NAME = "Thara AI"
 CREATOR_NAME = "NTX"
 HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
+USAGE_DIR = "user_usage"
+
+PROMO_CODE = "NTX-khathyani"
+FREE_DAILY_MSG_LIMIT = 20
+FREE_MAX_OUTPUT_TOKENS = 800
+FREE_CODE_MAX_OUTPUT_TOKENS = 500
+PRO_MAX_OUTPUT_TOKENS = 8192
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -94,6 +101,30 @@ st.markdown(
         margin-bottom: 0.35rem;
         text-align: left;
         word-wrap: break-word;
+    }
+
+    /* Black verified badge next to PRO Gmail */
+    .pro-email-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        margin: 0.15rem 0 0.35rem 0;
+    }
+    .black-verified-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        background: #0b0d10;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        border: 1px solid rgba(255, 255, 255, 0.22);
     }
 
     /* Gemini-like fixed bottom pill composer */
@@ -203,6 +234,78 @@ def get_oauth_config() -> dict:
         "client_secret": str(cfg.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET", "")).strip(),
         "redirect_uri": str(cfg.get("redirect_uri") or os.getenv("GOOGLE_REDIRECT_URI", "")).strip().rstrip("/"),
     }
+
+
+def get_subscriptions_file() -> str:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    return os.path.join(USAGE_DIR, "subscriptions.json")
+
+
+def get_user_plan(email: str) -> str:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return "free"
+    path = get_subscriptions_file()
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                subs = json.load(f)
+            entry = subs.get(normalized)
+            if isinstance(entry, dict) and entry.get("plan") == "pro":
+                return "pro"
+        except Exception:
+            pass
+    return "free"
+
+
+def activate_promo_pro(email: str, code_used: str) -> None:
+    normalized = (email or "").strip().lower()
+    path = get_subscriptions_file()
+    subs = {}
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    subs = data
+        except Exception:
+            subs = {}
+    subs[normalized] = {
+        "plan": "pro",
+        "promo_code": code_used,
+        "activated_at": datetime.now().isoformat(),
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(subs, f, ensure_ascii=False, indent=2)
+
+
+def get_daily_usage(user_id: str) -> int:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    today = datetime.now().strftime("%Y-%m-%d")
+    path = os.path.join(USAGE_DIR, f"usage_{sanitize_user_id(user_id)}.json")
+    if not os.path.exists(path):
+        return 0
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and data.get("date") == today:
+            return int(data.get("count", 0))
+    except Exception:
+        pass
+    return 0
+
+
+def increment_daily_usage(user_id: str) -> int:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    today = datetime.now().strftime("%Y-%m-%d")
+    path = os.path.join(USAGE_DIR, f"usage_{sanitize_user_id(user_id)}.json")
+    current = get_daily_usage(user_id) + 1
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"date": today, "count": current}, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return current
 
 
 def email_to_google_key(email: str) -> str:
@@ -317,22 +420,6 @@ def logout_user() -> None:
     st.rerun()
 
 
-def extract_image_prompt(text: str) -> str | None:
-    cleaned = (text or "").strip()
-    patterns = [
-        r"^/image\s+(.+)$",
-        r"^/imagine\s+(.+)$",
-        r"^(?:generate|create|draw|make)\s+(?:an?\s+)?(?:image|picture|photo|illustration)(?:\s+of)?\s+(.+)$",
-        r"^(.+?)\s+(?:এর\s+)?(?:একটি\s+)?(?:ছবি|ইমেজ)\s+(?:তৈরি\s+করো|আঁকো|বানাও|ক্রিয়েট\s+করো)$",
-        r"^(?:একটি\s+)?(?:ছবি|ইমেজ)\s+(?:তৈরি\s+করো|আঁকো|বানাও|ক্রিয়েট\s+করো)\s*[:\-]?\s*(.+)$",
-    ]
-    for pat in patterns:
-        m = re.match(pat, cleaned, flags=re.IGNORECASE | re.DOTALL)
-        if m:
-            return m.group(1).strip()
-    return None
-
-
 def is_long_code_request(text: str) -> bool:
     lowered = (text or "").lower()
     keywords = [
@@ -342,58 +429,11 @@ def is_long_code_request(text: str) -> bool:
     return any(k in lowered for k in keywords)
 
 
-def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes | None, str, str]:
-    errors = []
-
-    # 1) Try Imagen models first
-    for model_name in ["imagen-4.0-generate-001", "imagen-3.0-generate-002"]:
-        try:
-            res = client.models.generate_images(
-                model=model_name,
-                prompt=prompt_text,
-                config=types.GenerateImagesConfig(
-                    number_of_images=1,
-                    output_mime_type="image/png",
-                ),
-            )
-            generated = getattr(res, "generated_images", None) or []
-            if generated:
-                img_bytes = getattr(generated[0].image, "image_bytes", None)
-                if img_bytes:
-                    return img_bytes, model_name, ""
-            errors.append(f"{model_name}: empty image response")
-        except Exception as e:
-            errors.append(f"{model_name}: {e}")
-
-    # 2) Fallback to Gemini native image generation
-    for model_name in ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"]:
-        try:
-            res = client.models.generate_content(
-                model=model_name,
-                contents=f"Generate a clear, high-quality image: {prompt_text}",
-                config=types.GenerateContentConfig(
-                    response_modalities=["IMAGE"],
-                ),
-            )
-            candidates = getattr(res, "candidates", None) or []
-            for cand in candidates:
-                content = getattr(cand, "content", None)
-                for part in getattr(content, "parts", None) or []:
-                    inline = getattr(part, "inline_data", None)
-                    data = getattr(inline, "data", None)
-                    if data:
-                        return data, model_name, ""
-            errors.append(f"{model_name}: no inline image returned")
-        except Exception as e:
-            errors.append(f"{model_name}: {e}")
-
-    return None, "", "\n".join(errors)
-
-
 def send_turn(
     client: genai.Client,
     system_instruction: str,
     user_id: str,
+    plan: str,
     media_dir: str,
     chats: dict,
     active_chat: dict,
@@ -401,6 +441,15 @@ def send_turn(
     attachment: dict | None = None,
     voice: dict | None = None,
 ) -> None:
+    if plan != "pro":
+        used = get_daily_usage(user_id)
+        if used >= FREE_DAILY_MSG_LIMIT:
+            st.warning(
+                f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached. "
+                "Open Menu (⋮) → Try Premium to enter promo code."
+            )
+            return
+
     messages = active_chat["messages"]
     clean_text = (user_text or "").strip()
     audio_path = None
@@ -444,58 +493,50 @@ def send_turn(
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, chats)
 
-    img_prompt = extract_image_prompt(clean_text) if not gemini_parts else None
+    recent_messages = messages[-14:] if plan == "pro" else messages[-6:]
+    history_lines = [
+        f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
+        for m in recent_messages[:-1]
+    ]
+    contents_payload = []
+    if history_lines:
+        contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
+    contents_payload.append(f"Current user message: {clean_text}")
+    contents_payload.extend(gemini_parts)
 
-    if img_prompt:
-        with st.spinner("Generating image..."):
-            img_bytes, used_img_model, img_err = generate_image_bytes(client, img_prompt)
-        if img_bytes:
-            gen_path = os.path.join(media_dir, f"gen_{uuid.uuid4().hex[:8]}.png")
-            with open(gen_path, "wb") as f:
-                f.write(img_bytes)
-            reply_text = f"Generated image for: **{img_prompt}** (`{used_img_model}`)"
-            messages.append({"role": "assistant", "content": reply_text, "image_path": gen_path})
-        else:
-            messages.append({"role": "assistant", "content": f"Failed to generate image:\n{img_err}"})
+    if plan == "pro":
+        max_tokens = PRO_MAX_OUTPUT_TOKENS
     else:
-        recent_messages = messages[-8:]
-        history_lines = [
-            f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
-            for m in recent_messages[:-1]
-        ]
-        contents_payload = []
-        if history_lines:
-            contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
-        contents_payload.append(f"Current user message: {clean_text}")
-        contents_payload.extend(gemini_parts)
+        max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
 
-        max_tokens = 8192 if is_long_code_request(clean_text) else 2048
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
-        reply = None
-        errors = []
-        for model_name in models_to_try:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents_payload,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        max_output_tokens=max_tokens,
-                    ),
-                )
-                text = (getattr(response, "text", None) or "").strip()
-                if text:
-                    reply = text
-                    break
-                errors.append(f"{model_name}: empty response")
-            except Exception as e:
-                errors.append(f"{model_name}: {e}")
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+    reply = None
+    errors = []
+    for model_name in models_to_try:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents_payload,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    max_output_tokens=max_tokens,
+                ),
+            )
+            text = (getattr(response, "text", None) or "").strip()
+            if text:
+                reply = text
+                break
+            errors.append(f"{model_name}: empty response")
+        except Exception as e:
+            errors.append(f"{model_name}: {e}")
 
-        if reply is None:
-            reply = "Failed to get a response:\n" + "\n".join(errors)
+    if reply is None:
+        reply = "Failed to get a response:\n" + "\n".join(errors)
 
-        messages.append({"role": "assistant", "content": reply})
+    if plan != "pro":
+        increment_daily_usage(user_id)
 
+    messages.append({"role": "assistant", "content": reply})
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, chats)
 
@@ -550,6 +591,7 @@ if "google_user" not in st.session_state:
 google_user = st.session_state["google_user"]
 user_email = google_user["email"]
 user_id = email_to_google_key(user_email)
+user_plan = get_user_plan(user_email)
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -596,17 +638,55 @@ system_instruction = (
     f"never translate or transliterate '{CREATOR_NAME}' into Bengali or any other script. "
     f"3. For all other conversational text, reply in the exact same language as the user's latest message "
     f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
-    f"4. When asked for code or long projects, write complete, modular, runnable code without placeholders or truncating early; "
-    f"if a single project is massive, split it clearly into modules/files and continue on request. "
-    f"5. You can read images, documents, and voice messages provided by the user. "
-    f"Be friendly, clear, and concise."
+    f"4. Plan tier is '{user_plan.upper()}'. "
+    f"If PRO: write thorough, complete, modular, long-form code without early truncation. "
+    f"If FREE: keep answers concise and short, avoiding massive/long code blocks. "
+    f"5. You can read images, documents, and voice messages provided by the user."
 )
+
+
+@st.dialog("Try Premium")
+def open_try_premium_dialog():
+    if user_plan == "pro":
+        st.markdown(
+            f'<div class="pro-email-row"><span>{user_email}</span>'
+            f'<span class="black-verified-badge" title="Verified PRO">✓</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.success("Premium is active: Unlimited chats & long code enabled.")
+        return
+
+    if st.button("Purchase Premium", use_container_width=True):
+        st.info("Coming soon.")
+
+    st.divider()
+    st.markdown("**Promo Code**")
+    promo_input = st.text_input("Enter promo code", placeholder="Enter promo code")
+    if st.button("Apply Promo Code", type="primary", use_container_width=True):
+        if promo_input.strip() == PROMO_CODE:
+            activate_promo_pro(user_email, PROMO_CODE)
+            st.success("Promo code applied! Premium activated.")
+            st.rerun()
+        else:
+            st.error("Invalid promo code.")
 
 
 @st.dialog("Menu & Chat History")
 def open_menu_dialog():
-    st.caption(f"Signed in as: `{google_user['name']}` ({user_email})")
-    st.caption(f"File key: `{user_id}`")
+    if user_plan == "pro":
+        st.markdown(
+            f'<div class="pro-email-row"><span>{user_email}</span>'
+            f'<span class="black-verified-badge" title="Verified PRO">✓</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.caption("Plan: **PRO (Unlimited chats & long code)**")
+    else:
+        used_today = get_daily_usage(user_id)
+        st.caption(f"Gmail: `{user_email}`")
+        st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
+
+    if st.button("Try Premium", type="primary", use_container_width=True):
+        open_try_premium_dialog()
 
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
@@ -665,6 +745,7 @@ def open_attach_dialog():
                     client,
                     system_instruction,
                     user_id,
+                    user_plan,
                     media_dir,
                     st.session_state[chats_key],
                     active_chat,
@@ -698,6 +779,7 @@ def open_voice_dialog():
                     client,
                     system_instruction,
                     user_id,
+                    user_plan,
                     media_dir,
                     st.session_state[chats_key],
                     active_chat,
@@ -739,7 +821,6 @@ for msg in messages:
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
 
-# Pending chips above pill (only if user chose "Attach Only")
 pending_att = st.session_state.get("pending_attachment")
 pending_voice = st.session_state.get("pending_voice")
 if pending_att or pending_voice:
@@ -787,6 +868,7 @@ if submitted and (typed_text.strip() or pending_att or pending_voice):
         client,
         system_instruction,
         user_id,
+        user_plan,
         media_dir,
         st.session_state[chats_key],
         active_chat,
