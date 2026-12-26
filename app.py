@@ -430,7 +430,7 @@ def logout_user() -> None:
     st.session_state.pop("oauth_state", None)
     st.session_state.pop("pending_attachment", None)
     st.session_state.pop("pending_voice", None)
-    st.session_state.pop("menu_view", None)
+    st.session_state.pop("show_premium_dialog", None)
     st.query_params.clear()
     st.rerun()
 
@@ -660,37 +660,34 @@ system_instruction = (
 )
 
 
-@st.dialog("Menu & Chat History")
-def open_menu_dialog():
-    view = st.session_state.get("menu_view", "main")
-
-    if view == "premium":
-        if st.button("← Back to Menu", use_container_width=True):
-            st.session_state["menu_view"] = "main"
+@st.dialog("Try Premium")
+def open_try_premium_dialog():
+    if user_plan == "pro":
+        st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
+        st.success("Premium is active: Unlimited chats & long code enabled.")
+        if st.button("Close", use_container_width=True):
+            st.session_state["show_premium_dialog"] = False
             st.rerun()
-
-        st.subheader("Try Premium")
-        if user_plan == "pro":
-            st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
-            st.success("Premium is active: Unlimited chats & long code enabled.")
-            return
-
-        if st.button("Purchase Premium", use_container_width=True):
-            pass
-
-        st.divider()
-        st.markdown("**Promo Code**")
-        promo_input = st.text_input("Enter promo code", placeholder="Enter promo code")
-        if st.button("Apply Promo Code", type="primary", use_container_width=True):
-            if promo_input.strip() == PROMO_CODE:
-                activate_promo_pro(user_email, PROMO_CODE)
-                st.session_state["menu_view"] = "main"
-                st.success("Promo code applied! Premium activated.")
-                st.rerun()
-            else:
-                st.error("Invalid promo code.")
         return
 
+    if st.button("Purchase Premium", use_container_width=True):
+        pass
+
+    st.divider()
+    st.markdown("**Promo Code**")
+    promo_input = st.text_input("Enter promo code", placeholder="Enter promo code", key="promo_code_input")
+    if st.button("Apply Promo Code", type="primary", use_container_width=True):
+        if promo_input.strip() == PROMO_CODE:
+            activate_promo_pro(user_email, PROMO_CODE)
+            st.session_state["show_premium_dialog"] = False
+            st.success("Promo code applied! Premium activated.")
+            st.rerun()
+        else:
+            st.error("Invalid promo code.")
+
+
+@st.dialog("Menu & Chat History")
+def open_menu_dialog():
     if user_plan == "pro":
         st.markdown(render_email_with_badge(user_email, True), unsafe_allow_html=True)
         st.caption("Plan: **PRO (Unlimited chats & long code)**")
@@ -700,7 +697,7 @@ def open_menu_dialog():
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
     if st.button("Try Premium", type="primary", use_container_width=True):
-        st.session_state["menu_view"] = "premium"
+        st.session_state["show_premium_dialog"] = True
         st.rerun()
 
     if st.button("🚪 Logout", use_container_width=True):
@@ -816,8 +813,11 @@ def open_voice_dialog():
 
 # Fixed top-left three-dot menu button
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
-    st.session_state["menu_view"] = "main"
+    st.session_state["show_premium_dialog"] = False
     open_menu_dialog()
+
+if st.session_state.get("show_premium_dialog"):
+    open_try_premium_dialog()
 
 # Top header
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
