@@ -16,6 +16,7 @@ from header import render_logo
 AI_NAME = "Thara AI"
 CREATOR_NAME = "NTX"
 HISTORY_DIR = "chat_histories"
+MEDIA_DIR = "chat_media"
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -34,6 +35,7 @@ st.markdown(
     /* Keep space so fixed ⋮ button never overlaps top content */
     .block-container {
         padding-top: 3.6rem !important;
+        padding-bottom: 6.5rem !important;
     }
 
     /* Fixed three-dot menu button at top-left while scrolling */
@@ -65,12 +67,13 @@ st.markdown(
         gap: 0 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-        background-color: #1f4e78;
+        background: linear-gradient(135deg, #1f4e78, #27659c);
         color: #ffffff;
-        border-radius: 16px 16px 4px 16px;
+        border-radius: 18px 18px 4px 18px;
         padding: 10px 14px;
         max-width: 85%;
         margin-left: auto;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
         flex-direction: row;
@@ -79,10 +82,11 @@ st.markdown(
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
         background-color: rgba(128, 128, 128, 0.16);
-        border-radius: 16px 16px 16px 4px;
+        border-radius: 18px 18px 18px 4px;
         padding: 10px 14px;
         max-width: 85%;
         margin-right: auto;
+        border: 1px solid rgba(128, 128, 128, 0.18);
     }
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
@@ -91,6 +95,17 @@ st.markdown(
         margin-bottom: 0.35rem;
         text-align: left;
         word-wrap: break-word;
+    }
+
+    /* Modernized chat input box */
+    [data-testid="stChatInput"] {
+        border-radius: 24px !important;
+        border: 1px solid rgba(128, 128, 128, 0.35) !important;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18) !important;
+        backdrop-filter: blur(12px);
+    }
+    [data-testid="stChatInput"] textarea {
+        font-size: 0.98rem !important;
     }
     </style>
     """,
@@ -131,6 +146,13 @@ def get_history_file(user_key: str) -> str:
     if user_key.startswith("g_"):
         return os.path.join(HISTORY_DIR, f"{safe}.json")
     return os.path.join(HISTORY_DIR, f"user_{safe}.json")
+
+
+def get_user_media_dir(user_key: str) -> str:
+    safe = sanitize_user_id(user_key)
+    path = os.path.join(MEDIA_DIR, safe)
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 def load_all_chats(user_key: str) -> dict:
@@ -217,6 +239,46 @@ def logout_user() -> None:
     st.rerun()
 
 
+def extract_image_prompt(text: str) -> str | None:
+    cleaned = (text or "").strip()
+    patterns = [
+        r"^/image\s+(.+)$",
+        r"^/imagine\s+(.+)$",
+        r"^(?:generate|create|draw|make)\s+(?:an?\s+)?image(?:\s+of)?\s+(.+)$",
+        r"^(?:একটি\s+)?ছবি\s+(?:তৈরি\s+করো|আঁকো|বানাও)\s*[:\-]?\s*(.+)$",
+    ]
+    for pat in patterns:
+        m = re.match(pat, cleaned, flags=re.IGNORECASE | re.DOTALL)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes | None, str]:
+    image_models = ["imagen-3.0-generate-002"]
+    errors = []
+    for model_name in image_models:
+        try:
+            res = client.models.generate_images(
+                model=model_name,
+                prompt=prompt_text,
+                config=types.GenerateImagesConfig(
+                    number_of_images=1,
+                    output_mime_type="image/png",
+                ),
+            )
+            generated = getattr(res, "generated_images", None) or []
+            if generated:
+                img_obj = generated[0].image
+                img_bytes = getattr(img_obj, "image_bytes", None)
+                if img_bytes:
+                    return img_bytes, ""
+            errors.append(f"{model_name}: empty image response")
+        except Exception as e:
+            errors.append(f"{model_name}: {e}")
+    return None, "\n".join(errors)
+
+
 # --- Google OAuth Gate ---
 oauth_cfg = get_oauth_config()
 if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
@@ -267,6 +329,7 @@ if "google_user" not in st.session_state:
 google_user = st.session_state["google_user"]
 user_email = google_user["email"]
 user_id = email_to_google_key(user_email)
+media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
 active_key = f"active_chat_{user_id}"
@@ -337,7 +400,7 @@ def open_menu_dialog():
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
     open_menu_dialog()
 
-# Top header (shifted slightly right so the fixed ⋮ button has clean space)
+# Top header
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
@@ -375,6 +438,7 @@ system_instruction = (
     f"never translate or transliterate '{CREATOR_NAME}' into Bengali or any other script. "
     f"3. For all other conversational text, reply in the exact same language as the user's latest message "
     f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
+    f"You can read images, PDFs, and voice messages provided by the user. "
     f"Be friendly, clear, and concise."
 )
 
@@ -382,55 +446,142 @@ messages = active_chat["messages"]
 
 for msg in messages:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+        if msg.get("content"):
+            st.markdown(msg["content"])
+        if msg.get("audio_path") and os.path.exists(msg["audio_path"]):
+            st.audio(msg["audio_path"])
+        if msg.get("image_path") and os.path.exists(msg["image_path"]):
+            st.image(msg["image_path"], use_container_width=True)
 
-prompt = st.chat_input("Ask something...")
-if prompt:
-    messages.append({"role": "user", "content": prompt})
+# Composer toolbar: Voice message + Read Image/PDF
+with st.expander("🎙️ Voice & 📎 Attach Image/PDF", expanded=False):
+    col_voice, col_file = st.columns(2)
+    with col_voice:
+        recorded_audio = st.audio_input("Record voice message", key=f"voice_{active_key}")
+    with col_file:
+        uploaded_file = st.file_uploader(
+            "Upload image or PDF to read",
+            type=["png", "jpg", "jpeg", "webp", "pdf"],
+            key=f"file_{active_key}",
+        )
+    st.caption("Tip: Type `/image a sunset over mountains` to generate an image.")
+
+prompt = st.chat_input("Ask something, send voice, or /image ...")
+
+has_voice = recorded_audio is not None
+has_file = uploaded_file is not None
+
+if prompt or has_voice or has_file:
+    user_text = (prompt or "").strip()
+    audio_path = None
+    image_path = None
+    gemini_parts = []
+
+    if has_voice:
+        audio_bytes = recorded_audio.getvalue()
+        audio_mime = recorded_audio.type or "audio/wav"
+        ext = "wav" if "wav" in audio_mime else "ogg"
+        audio_path = os.path.join(media_dir, f"voice_{uuid.uuid4().hex[:8]}.{ext}")
+        with open(audio_path, "wb") as f:
+            f.write(audio_bytes)
+        gemini_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+        if not user_text:
+            user_text = "Listen to this voice message and reply clearly."
+
+    if has_file:
+        file_bytes = uploaded_file.getvalue()
+        file_mime = uploaded_file.type or "application/octet-stream"
+        ext = uploaded_file.name.split(".")[-1].lower() if "." in uploaded_file.name else "bin"
+        saved_path = os.path.join(media_dir, f"upload_{uuid.uuid4().hex[:8]}.{ext}")
+        with open(saved_path, "wb") as f:
+            f.write(file_bytes)
+        if file_mime.startswith("image/"):
+            image_path = saved_path
+        gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
+        if not user_text:
+            user_text = "Read and explain this attachment."
+
+    user_msg = {"role": "user", "content": user_text}
+    if audio_path:
+        user_msg["audio_path"] = audio_path
+    if image_path:
+        user_msg["image_path"] = image_path
+
+    messages.append(user_msg)
     if active_chat["title"] == "New Chat":
-        active_chat["title"] = prompt[:28] + ("..." if len(prompt) > 28 else "")
+        active_chat["title"] = user_text[:28] + ("..." if len(user_text) > 28 else "")
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
 
     with st.chat_message("user"):
-        st.markdown(prompt)
+        st.markdown(user_text)
+        if audio_path:
+            st.audio(audio_path)
+        if image_path:
+            st.image(image_path, use_container_width=True)
 
-    recent_messages = messages[-8:]
-    history_text = "\n".join(
-        f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}"
-        for m in recent_messages
-    )
+    img_prompt = extract_image_prompt(user_text) if not gemini_parts else None
 
-    models_to_try = [
-        "gemini-3.5-flash-lite",
-    ]
+    if img_prompt:
+        with st.spinner("Generating image..."):
+            img_bytes, img_err = generate_image_bytes(client, img_prompt)
+        if img_bytes:
+            gen_path = os.path.join(media_dir, f"gen_{uuid.uuid4().hex[:8]}.png")
+            with open(gen_path, "wb") as f:
+                f.write(img_bytes)
+            reply_text = f"Generated image for: **{img_prompt}**"
+            messages.append({"role": "assistant", "content": reply_text, "image_path": gen_path})
+            active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+            save_all_chats(user_id, st.session_state[chats_key])
+            with st.chat_message("assistant"):
+                st.markdown(reply_text)
+                st.image(gen_path, use_container_width=True)
+        else:
+            err_msg = f"Failed to generate image:\n{img_err}"
+            messages.append({"role": "assistant", "content": err_msg})
+            active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+            save_all_chats(user_id, st.session_state[chats_key])
+            with st.chat_message("assistant"):
+                st.markdown(err_msg)
+    else:
+        recent_messages = messages[-8:]
+        history_lines = [
+            f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
+            for m in recent_messages[:-1]
+        ]
+        contents_payload = []
+        if history_lines:
+            contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
+        contents_payload.append(f"Current user message: {user_text}")
+        contents_payload.extend(gemini_parts)
 
-    reply = None
-    errors = []
-    for model_name in models_to_try:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=history_text,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    max_output_tokens=800,
-                ),
-            )
-            text = (getattr(response, "text", None) or "").strip()
-            if text:
-                reply = text
-                break
-            errors.append(f"{model_name}: empty response")
-        except Exception as e:
-            errors.append(f"{model_name}: {e}")
+        models_to_try = ["gemini-3.5-flash-lite"]
+        reply = None
+        errors = []
+        for model_name in models_to_try:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents_payload,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        max_output_tokens=800,
+                    ),
+                )
+                text = (getattr(response, "text", None) or "").strip()
+                if text:
+                    reply = text
+                    break
+                errors.append(f"{model_name}: empty response")
+            except Exception as e:
+                errors.append(f"{model_name}: {e}")
 
-    if reply is None:
-        reply = "Failed to get a response:\n" + "\n".join(errors)
+        if reply is None:
+            reply = "Failed to get a response:\n" + "\n".join(errors)
 
-    messages.append({"role": "assistant", "content": reply})
-    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, st.session_state[chats_key])
+        messages.append({"role": "assistant", "content": reply})
+        active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+        save_all_chats(user_id, st.session_state[chats_key])
 
-    with st.chat_message("assistant"):
-        st.markdown(reply)
+        with st.chat_message("assistant"):
+            st.markdown(reply)
