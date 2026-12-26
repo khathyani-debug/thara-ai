@@ -34,7 +34,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.6rem !important;
-        padding-bottom: 6.2rem !important;
+        padding-bottom: 6.6rem !important;
     }
 
     /* Fixed three-dot menu button at top-left while scrolling */
@@ -97,51 +97,115 @@ st.markdown(
     }
 
     /* Gemini-like fixed bottom pill composer */
-    .st-key-pill_composer {
+    .st-key-pill_wrap {
         position: fixed !important;
-        bottom: 0.75rem !important;
+        bottom: 0.85rem !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
         width: min(760px, calc(100vw - 1.2rem)) !important;
         z-index: 999980 !important;
-        background: #ffffff !important;
-        border: 1px solid rgba(0, 0, 0, 0.12) !important;
+        background: #f4f6f9 !important;
         border-radius: 999px !important;
-        padding: 0.32rem 0.55rem !important;
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+        padding: 0.42rem 0.65rem !important;
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14) !important;
+        border: 1px solid rgba(15, 23, 42, 0.06) !important;
     }
     @media (prefers-color-scheme: dark) {
-        .st-key-pill_composer {
+        .st-key-pill_wrap {
             background: #1e1f22 !important;
-            border-color: rgba(255, 255, 255, 0.14) !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
         }
     }
-    .st-key-pill_composer [data-testid="stHorizontalBlock"] {
+
+    /* Keep columns side-by-side even on mobile */
+    .st-key-pill_wrap [data-testid="stHorizontalBlock"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
         align-items: center !important;
         gap: 0.25rem !important;
     }
-    .st-key-pill_composer .stTextInput input {
+    .st-key-pill_wrap [data-testid="stColumn"] {
+        min-width: 0 !important;
+        flex: 0 0 auto !important;
+    }
+    .st-key-pill_wrap [data-testid="stColumn"]:nth-child(2) {
+        flex: 1 1 auto !important;
+    }
+
+    .st-key-pill_wrap [data-testid="stForm"] {
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+    }
+    .st-key-pill_wrap [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
+        gap: 0.2rem !important;
+    }
+    .st-key-pill_wrap .stTextInput,
+    .st-key-pill_wrap .stTextInput > div,
+    .st-key-pill_wrap .stTextInput input {
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
-        padding-left: 0.4rem !important;
-        padding-right: 0.4rem !important;
-        font-size: 0.98rem !important;
+        outline: none !important;
+        color: #1f2937 !important;
+        font-size: 1rem !important;
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+        height: 2.5rem !important;
     }
-    .st-key-pill_composer button {
+    @media (prefers-color-scheme: dark) {
+        .st-key-pill_wrap .stTextInput input {
+            color: #f3f4f6 !important;
+        }
+    }
+
+    /* Plus button */
+    .st-key-composer_plus_btn button {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: #1f2937 !important;
+        font-size: 1.55rem !important;
+        font-weight: 300 !important;
+        width: 2.5rem !important;
+        height: 2.5rem !important;
+        padding: 0 !important;
         border-radius: 999px !important;
+    }
+    @media (prefers-color-scheme: dark) {
+        .st-key-composer_plus_btn button {
+            color: #e5e7eb !important;
+        }
+    }
+
+    /* Mic button inside pill */
+    .st-key-pill_wrap button[kind="secondary"] {
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
-        min-height: 2.4rem !important;
-        padding: 0 0.55rem !important;
-        font-size: 1.15rem !important;
+        width: 2.5rem !important;
+        height: 2.5rem !important;
+        padding: 0 !important;
+        border-radius: 999px !important;
+        font-size: 1.2rem !important;
     }
-    .st-key-composer_send_btn button {
+
+    /* Light-blue circular voice/send button on the right */
+    .st-key-pill_wrap button[kind="primaryFormSubmit"],
+    .st-key-pill_wrap button[data-testid="stBaseButton-primaryFormSubmit"] {
         background: #dcebff !important;
-        color: #0b3b66 !important;
-        width: 2.4rem !important;
-        height: 2.4rem !important;
+        color: #0f172a !important;
+        border: none !important;
+        box-shadow: none !important;
+        width: 2.85rem !important;
+        height: 2.85rem !important;
+        min-width: 2.85rem !important;
+        border-radius: 999px !important;
+        padding: 0 !important;
+        font-size: 1.15rem !important;
+        font-weight: 600 !important;
     }
     </style>
     """,
@@ -517,11 +581,11 @@ for msg in messages:
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
 
-# Compact chips above composer only when a file/voice is attached
+# Compact chips above pill only when a file/voice is attached
 pending_att = st.session_state.get("pending_attachment")
 pending_voice = st.session_state.get("pending_voice")
 if pending_att or pending_voice:
-    chip_cols = st.columns([0.8, 0.2])
+    chip_cols = st.columns([0.82, 0.18])
     with chip_cols[0]:
         parts_lbl = []
         if pending_att:
@@ -535,28 +599,33 @@ if pending_att or pending_voice:
             st.session_state.pop("pending_voice", None)
             st.rerun()
 
-# Gemini-like single-row pill composer: [+] [Ask Thara AI...] [🎤] [➤]
+# Gemini-style pill composer: [+] [Ask Thara AI...] [🎤] [( ))) / ➤]
 submitted = False
+voice_clicked = False
 typed_text = ""
+msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
 
-with st.container(key="pill_composer"):
-    c_plus, c_input, c_mic, c_send = st.columns([0.11, 0.67, 0.11, 0.11], vertical_alignment="center")
-    with c_plus:
+with st.container(key="pill_wrap"):
+    outer_plus, outer_form_col = st.columns([0.11, 0.89], vertical_alignment="center")
+    with outer_plus:
         if st.button("＋", key="composer_plus_btn", help="Attach image or document"):
             open_attach_dialog()
-    with c_input:
-        typed_text = st.text_input(
-            "Message",
-            placeholder="Ask Thara AI...",
-            label_visibility="collapsed",
-            key=f"composer_input_{active_key}",
-        )
-    with c_mic:
-        if st.button("🎤", key="composer_mic_btn", help="Record voice"):
-            open_voice_dialog()
-    with c_send:
-        if st.button("➤", key="composer_send_btn", help="Send"):
-            submitted = True
+    with outer_form_col:
+        with st.form(key=f"pill_form_{active_key}_{msg_counter}", clear_on_submit=True):
+            f_input, f_mic, f_action = st.columns([0.74, 0.12, 0.14], vertical_alignment="center")
+            with f_input:
+                typed_text = st.text_input(
+                    "Message",
+                    placeholder="Ask Thara AI...",
+                    label_visibility="collapsed",
+                )
+            with f_mic:
+                voice_clicked = st.form_submit_button("🎤", type="secondary", help="Record voice")
+            with f_action:
+                submitted = st.form_submit_button("➤", type="primary", help="Send message")
+
+if voice_clicked:
+    open_voice_dialog()
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
     user_text = typed_text.strip()
@@ -654,6 +723,7 @@ if submitted and (typed_text.strip() or pending_att or pending_voice):
 
         messages.append({"role": "assistant", "content": reply})
 
+    st.session_state[f"msg_counter_{active_key}"] = msg_counter + 1
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
     st.rerun()
