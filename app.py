@@ -31,28 +31,57 @@ st.markdown(
         display: none !important;
     }
 
+    /* Keep space so fixed ⋮ button never overlaps top content */
+    .block-container {
+        padding-top: 3.6rem !important;
+    }
+
+    /* Fixed three-dot menu button at top-left while scrolling */
+    .st-key-open_menu_btn {
+        position: fixed !important;
+        top: 0.75rem !important;
+        left: 0.85rem !important;
+        z-index: 999990 !important;
+        width: auto !important;
+    }
+    .st-key-open_menu_btn button {
+        border-radius: 999px !important;
+        min-width: 2.5rem !important;
+        height: 2.5rem !important;
+        padding: 0 0.75rem !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22) !important;
+    }
+
+    /* Hide user and AI avatar boxes completely */
+    [data-testid="stChatMessageAvatarUser"],
+    [data-testid="stChatMessageAvatarAssistant"] {
+        display: none !important;
+    }
+
     /* Chat bubble alignment: User right, AI left */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         flex-direction: row-reverse;
         text-align: right;
+        gap: 0 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
         background-color: #1f4e78;
         color: #ffffff;
         border-radius: 16px 16px 4px 16px;
         padding: 10px 14px;
-        max-width: 82%;
+        max-width: 85%;
         margin-left: auto;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
         flex-direction: row;
         text-align: left;
+        gap: 0 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
         background-color: rgba(128, 128, 128, 0.16);
         border-radius: 16px 16px 16px 4px;
         padding: 10px 14px;
-        max-width: 82%;
+        max-width: 85%;
         margin-right: auto;
     }
     [data-testid="stChatMessageContent"] p,
@@ -304,11 +333,12 @@ def open_menu_dialog():
             st.rerun()
 
 
-# Top bar: ⋮ on left, logo/title next to it
-top_menu, top_header = st.columns([0.16, 0.84], vertical_alignment="center")
-with top_menu:
-    if st.button("⋮", key="open_menu_btn", help="Menu & History"):
-        open_menu_dialog()
+# Fixed top-left three-dot menu button (stays visible while scrolling)
+if st.button("⋮", key="open_menu_btn", help="Menu & History"):
+    open_menu_dialog()
+
+# Top header (shifted slightly right so the fixed ⋮ button has clean space)
+_, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
 
