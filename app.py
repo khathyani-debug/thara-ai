@@ -31,6 +31,8 @@ client = get_client(api_key)
 
 system_instruction = (
     f"Your name is {AI_NAME}. If asked your name, say {AI_NAME}. "
+    "If anyone asks who created, developed, built, or made you (in any language), "
+    "clearly say that you were created by NTX. "
     "Always reply in the exact same language as the user's latest message "
     "(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
     "Be friendly, clear, and concise."
