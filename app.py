@@ -2,14 +2,13 @@ import os
 import streamlit as st
 from google import genai
 from google.genai import types
+from header import render_logo
 
 AI_NAME = "Thara AI"
-from header import render_logo
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖")
 render_logo(AI_NAME)
-
-st.caption("An AI that help your daily occurrence.                   Developed by NTX🤍                   ।")
+st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
@@ -22,11 +21,17 @@ if not api_key:
     st.error("GEMINI_API_KEY সেট করা নেই। Secrets-এ যোগ করো।")
     st.stop()
 
-client = genai.Client(api_key=api_key)
+@st.cache_resource
+def get_client(key: str):
+    return genai.Client(api_key=key)
+
+client = get_client(api_key)
 
 system_instruction = (
-    f"তোমার নাম {AI_NAME}। কেউ তোমার নাম জিজ্ঞেস করলে বলবে তোমার নাম {AI_NAME}। "
-    "সহজ, বন্ধুসুলভ ও স্পষ্ট বাংলায় উত্তর দাও।"
+    f"Your name is {AI_NAME}. If asked your name, say {AI_NAME}. "
+    "Always reply in the exact same language as the user's latest message "
+    "(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
+    "Be friendly, clear, and concise."
 )
 
 if "messages" not in st.session_state:
@@ -42,35 +47,39 @@ if prompt:
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    recent_messages = st.session_state.messages[-12:]
+    recent_messages = st.session_state.messages[-8:]
     history_text = "\n".join(
         f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}"
         for m in recent_messages
     )
 
     models_to_try = [
-        "gemini-3.8-flash",
         "gemini-2.5-flash",
         "gemini-2.5-flash-lite",
-        "gemini-2.0-flash",
     ]
 
     reply = None
-    last_error = None
+    errors = []
     for model_name in models_to_try:
         try:
             response = client.models.generate_content(
                 model=model_name,
                 contents=history_text,
-                config=types.GenerateContentConfig(system_instruction=system_instruction),
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    max_output_tokens=800,
+                ),
             )
-            reply = response.text or "কোনো উত্তর আসেনি।"
-            break
+            text = (getattr(response, "text", None) or "").strip()
+            if text:
+                reply = text
+                break
+            errors.append(f"{model_name}: empty response")
         except Exception as e:
-            last_error = e
+            errors.append(f"{model_name}: {e}")
 
     if reply is None:
-        reply = f"উত্তর আনতে সমস্যা হচ্ছে: {last_error}"
+        reply = "উত্তর আনতে সমস্যা হচ্ছে:\n" + "\n".join(errors)
 
     st.session_state.messages.append({"role": "assistant", "content": reply})
     with st.chat_message("assistant"):
