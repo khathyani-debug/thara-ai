@@ -15,37 +15,9 @@ st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="
 st.markdown(
     """
     <style>
-    /* Hide sidebar completely so everything lives inside ⋮ */
     [data-testid="stSidebar"],
     [data-testid="collapsedControl"] {
         display: none !important;
-    }
-
-    /* Move the ⋮ popover to top-left (arrow position) */
-    [data-testid="stPopover"] {
-        position: fixed !important;
-        top: 54px !important;
-        left: 14px !important;
-        z-index: 999999 !important;
-        width: auto !important;
-    }
-    [data-testid="stPopover"] > button {
-        width: 42px !important;
-        height: 42px !important;
-        min-height: 42px !important;
-        padding: 0 !important;
-        border-radius: 10px !important;
-        font-size: 22px !important;
-        line-height: 1 !important;
-        background: rgba(255, 255, 255, 0.96) !important;
-        color: #111827 !important;
-        border: 1px solid rgba(0, 0, 0, 0.16) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
-    }
-
-    /* Give header breathing room so ⋮ doesn't overlap title */
-    .block-container {
-        padding-top: 6.2rem !important;
     }
 
     /* Chat bubble alignment: User right, AI left */
@@ -126,11 +98,9 @@ if not st.session_state.chats:
 if "active_chat_id" not in st.session_state or st.session_state.active_chat_id not in st.session_state.chats:
     st.session_state.active_chat_id = next(iter(st.session_state.chats))
 
-active_chat = st.session_state.chats[st.session_state.active_chat_id]
 
-menu_popover = st.popover("⋮")
-with menu_popover:
-    st.markdown("**মেনু**")
+@st.dialog("মেনু ও চ্যাট হিস্টোরি")
+def open_menu_dialog():
     if st.button("➕ নতুন চ্যাট", use_container_width=True):
         new_id = create_new_chat(st.session_state.chats)
         st.session_state.active_chat_id = new_id
@@ -152,7 +122,7 @@ with menu_popover:
         st.rerun()
 
     st.divider()
-    st.markdown("**চ্যাট হিস্টোরি**")
+    st.markdown("**সংরক্ষিত চ্যাট হিস্টোরি**")
     ordered_ids = list(reversed(list(st.session_state.chats.keys())))
     for cid in ordered_ids:
         item = st.session_state.chats[cid]
@@ -160,15 +130,24 @@ with menu_popover:
         is_current = cid == st.session_state.active_chat_id
         if st.button(
             f"{'✅ ' if is_current else '💬 '}{label}",
-            key=f"chat_btn_{cid}",
+            key=f"dialog_chat_{cid}",
             use_container_width=True,
         ):
             st.session_state.active_chat_id = cid
             st.rerun()
 
-# Header & Logo
-render_logo(AI_NAME)
+
+# Top bar: ⋮ on left, logo/title next to it (no fixed-wrapper bug)
+top_menu, top_header = st.columns([0.16, 0.84], vertical_alignment="center")
+with top_menu:
+    if st.button("⋮", key="open_menu_btn", help="মেনু ও হিস্টোরি"):
+        open_menu_dialog()
+with top_header:
+    render_logo(AI_NAME)
+
 st.caption("An AI that helps your daily occurrences. Developed by NTX 🤍")
+
+active_chat = st.session_state.chats[st.session_state.active_chat_id]
 
 api_key = os.getenv("GEMINI_API_KEY", "").strip()
 if not api_key:
