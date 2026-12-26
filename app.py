@@ -322,8 +322,9 @@ def extract_image_prompt(text: str) -> str | None:
     patterns = [
         r"^/image\s+(.+)$",
         r"^/imagine\s+(.+)$",
-        r"^(?:generate|create|draw|make)\s+(?:an?\s+)?image(?:\s+of)?\s+(.+)$",
-        r"^(?:একটি\s+)?ছবি\s+(?:তৈরি\s+করো|আঁকো|বানাও)\s*[:\-]?\s*(.+)$",
+        r"^(?:generate|create|draw|make)\s+(?:an?\s+)?(?:image|picture|photo|illustration)(?:\s+of)?\s+(.+)$",
+        r"^(.+?)\s+(?:এর\s+)?(?:একটি\s+)?(?:ছবি|ইমেজ)\s+(?:তৈরি\s+করো|আঁকো|বানাও|ক্রিয়েট\s+করো)$",
+        r"^(?:একটি\s+)?(?:ছবি|ইমেজ)\s+(?:তৈরি\s+করো|আঁকো|বানাও|ক্রিয়েট\s+করো)\s*[:\-]?\s*(.+)$",
     ]
     for pat in patterns:
         m = re.match(pat, cleaned, flags=re.IGNORECASE | re.DOTALL)
@@ -332,10 +333,20 @@ def extract_image_prompt(text: str) -> str | None:
     return None
 
 
-def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes | None, str]:
-    image_models = ["imagen-3.0-generate-002"]
+def is_long_code_request(text: str) -> bool:
+    lowered = (text or "").lower()
+    keywords = [
+        "code", "python", "javascript", "html", "css", "react", "script",
+        "lines", "project", "app", "কোড", "পাইথন", "প্রজেক্ট", "লাইন",
+    ]
+    return any(k in lowered for k in keywords)
+
+
+def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes | None, str, str]:
     errors = []
-    for model_name in image_models:
+
+    # 1) Try Imagen models first
+    for model_name in ["imagen-4.0-generate-001", "imagen-3.0-generate-002"]:
         try:
             res = client.models.generate_images(
                 model=model_name,
@@ -347,14 +358,36 @@ def generate_image_bytes(client: genai.Client, prompt_text: str) -> tuple[bytes 
             )
             generated = getattr(res, "generated_images", None) or []
             if generated:
-                img_obj = generated[0].image
-                img_bytes = getattr(img_obj, "image_bytes", None)
+                img_bytes = getattr(generated[0].image, "image_bytes", None)
                 if img_bytes:
-                    return img_bytes, ""
+                    return img_bytes, model_name, ""
             errors.append(f"{model_name}: empty image response")
         except Exception as e:
             errors.append(f"{model_name}: {e}")
-    return None, "\n".join(errors)
+
+    # 2) Fallback to Gemini native image generation
+    for model_name in ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"]:
+        try:
+            res = client.models.generate_content(
+                model=model_name,
+                contents=f"Generate a clear, high-quality image: {prompt_text}",
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE"],
+                ),
+            )
+            candidates = getattr(res, "candidates", None) or []
+            for cand in candidates:
+                content = getattr(cand, "content", None)
+                for part in getattr(content, "parts", None) or []:
+                    inline = getattr(part, "inline_data", None)
+                    data = getattr(inline, "data", None)
+                    if data:
+                        return data, model_name, ""
+            errors.append(f"{model_name}: no inline image returned")
+        except Exception as e:
+            errors.append(f"{model_name}: {e}")
+
+    return None, "", "\n".join(errors)
 
 
 def send_turn(
@@ -415,12 +448,12 @@ def send_turn(
 
     if img_prompt:
         with st.spinner("Generating image..."):
-            img_bytes, img_err = generate_image_bytes(client, img_prompt)
+            img_bytes, used_img_model, img_err = generate_image_bytes(client, img_prompt)
         if img_bytes:
             gen_path = os.path.join(media_dir, f"gen_{uuid.uuid4().hex[:8]}.png")
             with open(gen_path, "wb") as f:
                 f.write(img_bytes)
-            reply_text = f"Generated image for: **{img_prompt}**"
+            reply_text = f"Generated image for: **{img_prompt}** (`{used_img_model}`)"
             messages.append({"role": "assistant", "content": reply_text, "image_path": gen_path})
         else:
             messages.append({"role": "assistant", "content": f"Failed to generate image:\n{img_err}"})
@@ -436,7 +469,8 @@ def send_turn(
         contents_payload.append(f"Current user message: {clean_text}")
         contents_payload.extend(gemini_parts)
 
-        models_to_try = ["gemini-3.5-flash-lite"]
+        max_tokens = 8192 if is_long_code_request(clean_text) else 2048
+        models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
         reply = None
         errors = []
         for model_name in models_to_try:
@@ -446,7 +480,7 @@ def send_turn(
                     contents=contents_payload,
                     config=types.GenerateContentConfig(
                         system_instruction=system_instruction,
-                        max_output_tokens=800,
+                        max_output_tokens=max_tokens,
                     ),
                 )
                 text = (getattr(response, "text", None) or "").strip()
@@ -562,7 +596,9 @@ system_instruction = (
     f"never translate or transliterate '{CREATOR_NAME}' into Bengali or any other script. "
     f"3. For all other conversational text, reply in the exact same language as the user's latest message "
     f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
-    f"You can read images, documents, and voice messages provided by the user. "
+    f"4. When asked for code or long projects, write complete, modular, runnable code without placeholders or truncating early; "
+    f"if a single project is massive, split it clearly into modules/files and continue on request. "
+    f"5. You can read images, documents, and voice messages provided by the user. "
     f"Be friendly, clear, and concise."
 )
 
@@ -721,7 +757,7 @@ if pending_att or pending_voice:
             st.session_state.pop("pending_voice", None)
             st.rerun()
 
-# Gemini-style pill composer: [+] [Ask Thara AI...] [🎤] [➤]
+# Gemini-style pill composer: [+] [Ask Thara AI...] [➤] [🎤]
 msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
 submitted = False
 typed_text = ""
