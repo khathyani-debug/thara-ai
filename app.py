@@ -74,6 +74,14 @@ st.markdown(
         margin-bottom: 0.55rem !important;
     }
 
+    /* Bold inputs, labels, and selectboxes inside Checkout page */
+    .checkout-page label,
+    .checkout-page [data-testid="stWidgetLabel"] p,
+    .checkout-page input,
+    .checkout-page [data-baseweb="select"] > div {
+        font-weight: 700 !important;
+    }
+
     .hide-pill .st-key-pill_wrap {
         display: none !important;
     }
@@ -110,7 +118,6 @@ st.markdown(
         box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
 
-    /* Highlight Apply Promo Code only when enabled */
     .st-key-apply_promo_btn button:not(:disabled) {
         background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
         color: #ffffff !important;
@@ -595,7 +602,7 @@ def logout_user() -> None:
         del st.session_state[k]
     for k in [
         "google_user", "oauth_state", "pending_attachment", "pending_voice",
-        "pending_turn", "show_card_checkout", "active_page", "status_toast",
+        "pending_turn", "confirm_clear_all_history", "active_page", "status_toast",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -910,10 +917,46 @@ client = get_client(api_key)
 system_instruction = build_system_instruction(user_plan)
 
 
+def render_checkout_page():
+    if st.button("← Back to Premium", key="back_to_chat_btn"):
+        st.session_state["active_page"] = "premium"
+        st.rerun()
+
+    st.markdown("### 💳 Purchase Premium")
+    st.caption("Select duration and card details")
+
+    duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
+    card_type = st.selectbox("Card Type", ["Visa", "Mastercard", "Credit Card", "Debit Card"])
+    card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
+    card_number = st.text_input("Card Number", placeholder="", max_chars=23)
+
+    c_exp, c_cvv = st.columns(2)
+    with c_exp:
+        expiry = st.text_input("Expiry (MM/YY)", placeholder="", max_chars=5)
+    with c_cvv:
+        cvv = st.text_input("CVV", placeholder="", type="password", max_chars=4)
+
+    if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
+        clean_cvv = re.sub(r"\D", "", cvv or "")
+        if not card_holder.strip():
+            st.error("Please enter the cardholder name.")
+        elif not is_valid_card_number(card_number):
+            st.error("Invalid card number.")
+        elif not is_valid_expiry(expiry):
+            st.error("Invalid expiry date (MM/YY).")
+        elif len(clean_cvv) not in (3, 4):
+            st.error("Invalid CVV.")
+        else:
+            days = CARD_PLAN_DURATIONS[duration_label]
+            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
+            st.session_state["active_page"] = "chat"
+            st.session_state["status_toast"] = ("success", "PRO activated")
+            st.rerun()
+
+
 def render_premium_page():
     if st.button("← Back to Chat", key="back_to_chat_btn"):
         st.session_state["active_page"] = "chat"
-        st.session_state["show_card_checkout"] = False
         st.rerun()
 
     st.markdown("### 👑 THARA PREMIUM")
@@ -926,46 +969,14 @@ def render_premium_page():
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
-                st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
         st.success(f"PRO active ({user_badge.upper()} verified)")
         return
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
-        st.session_state["show_card_checkout"] = not st.session_state.get("show_card_checkout", False)
+        st.session_state["active_page"] = "checkout"
         st.rerun()
-
-    if st.session_state.get("show_card_checkout"):
-        st.markdown("#### Select Duration & Card Details")
-        duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
-        card_type = st.selectbox("Card Type", ["Visa", "Mastercard", "Credit Card", "Debit Card"])
-        card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
-        card_number = st.text_input("Card Number", placeholder="", max_chars=23)
-
-        c_exp, c_cvv = st.columns(2)
-        with c_exp:
-            expiry = st.text_input("Expiry (MM/YY)", placeholder="", max_chars=5)
-        with c_cvv:
-            cvv = st.text_input("CVV", placeholder="", type="password", max_chars=4)
-
-        if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
-            clean_cvv = re.sub(r"\D", "", cvv or "")
-            if not card_holder.strip():
-                st.error("Please enter the cardholder name.")
-            elif not is_valid_card_number(card_number):
-                st.error("Invalid card number.")
-            elif not is_valid_expiry(expiry):
-                st.error("Invalid expiry date (MM/YY).")
-            elif len(clean_cvv) not in (3, 4):
-                st.error("Invalid CVV.")
-            else:
-                days = CARD_PLAN_DURATIONS[duration_label]
-                activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
-                st.session_state["show_card_checkout"] = False
-                st.session_state["active_page"] = "chat"
-                st.session_state["status_toast"] = ("success", "PRO activated")
-                st.rerun()
 
     st.divider()
     st.markdown("**Promo Code**")
@@ -1035,7 +1046,6 @@ def open_menu_dialog():
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
-                st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
         st.caption(f"Plan: **PRO ({user_badge.upper()})**")
@@ -1047,7 +1057,6 @@ def open_menu_dialog():
 
     if st.button("👑 Try Premium", type="primary", use_container_width=True):
         st.session_state["active_page"] = "premium"
-        st.session_state["show_card_checkout"] = False
         st.rerun()
 
     if st.button("⚙️ Settings", use_container_width=True):
@@ -1072,6 +1081,27 @@ def open_menu_dialog():
         st.session_state[active_key] = next(iter(cur_chats)) if cur_chats else create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
+
+    if not st.session_state.get("confirm_clear_all_history"):
+        if st.button("Clear All History", use_container_width=True):
+            st.session_state["confirm_clear_all_history"] = True
+            st.rerun()
+    else:
+        st.warning("Are you sure to delete your all chat?")
+        c_cancel, c_confirm = st.columns(2)
+        with c_cancel:
+            if st.button("Cancel", key="cancel_clear_all_btn", use_container_width=True):
+                st.session_state["confirm_clear_all_history"] = False
+                st.rerun()
+        with c_confirm:
+            if st.button("Confirm", key="confirm_clear_all_btn", type="primary", use_container_width=True):
+                st.session_state[chats_key] = {}
+                save_all_chats(user_id, {})
+                st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
+                st.session_state["confirm_clear_all_history"] = False
+                st.session_state["active_page"] = "chat"
+                st.session_state["status_toast"] = ("info", "All chat history cleared")
+                st.rerun()
 
     st.divider()
     st.markdown("**Saved Chat History**")
@@ -1125,6 +1155,7 @@ def open_voice_dialog():
 
 
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
+    st.session_state["confirm_clear_all_history"] = False
     open_menu_dialog()
 
 active_page = st.session_state.setdefault("active_page", "chat")
@@ -1137,6 +1168,11 @@ if status_toast:
 if active_page == "premium":
     st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
     render_premium_page()
+    st.stop()
+
+if active_page == "checkout":
+    st.markdown('<div class="hide-pill page-mode checkout-page"></div>', unsafe_allow_html=True)
+    render_checkout_page()
     st.stop()
 
 if active_page == "settings":
