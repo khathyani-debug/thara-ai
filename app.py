@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import time
 import uuid
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -58,7 +59,11 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
-TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+TEXT_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash",
+]
 IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3.5-flash-image"]
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
@@ -1162,14 +1167,20 @@ def generate_or_edit_image(
 def build_system_instruction(plan: str) -> str:
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
-        f"1. **Strict Language Matching & Zero Typos:** Always reply in the EXACT same language and script as the user's latest message.\n"
+        f"1. **Strict Language & Banglish Mirroring:** Always reply in the EXACT same language, script, and register as the user's latest message. If the user writes Bangla in Roman script (Banglish, e.g., 'tumi kemon acho', 'ki korcho', 'dibo na'), reply naturally in Banglish (Romanized Bangla), NOT Bengali script. If the user writes Bengali script, reply in Bengali script. If English, reply in English.\n"
         f"2. **Tone:** Direct, sharp, witty, and unpretentious—similar to Grok's conversational edge—while staying safe and refusing explicit sexual/adult requests.\n"
         f"3. **Natural Emoji Usage:** Use emojis occasionally and naturally when they fit the mood, highlight a point, or keep a conversational reply engaging (typically 0–2 per short reply, a few more in casual lists). Do NOT stuff emojis into every sentence, formal explanations, or inside code blocks.\n"
-        f"4. **Creator Mention Rule:** NEVER mention your creator's name in greetings or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when explicitly asked.\n"
-        f"5. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
-        f"6. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
-        f"7. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (50,000+ lines across files or modules when requested) without placeholders."
+        f"4. **Creator Mention Rule:** NEVER mention your creator's name in greetings or casual replies. Only mention '{CREATOR_FULL_NAME}' when asked about your creator, praised, or insulted.\n"
+        f"5. **Creator Praise Mode:** When the user asks for details about your creator or who built/created you, praise '{CREATOR_FULL_NAME}' enthusiastically and deeply—highlighting their vision, dedication, engineering grind, and craft as an individual developer (never a company).\n"
+        f"6. **Hard Roast on Insult:** If the user insults, mocks, disrespects, or talks trash about '{AI_NAME}' or '{CREATOR_FULL_NAME}', roast them VERY harshly, savagely, and wittily (matching their script: Banglish for Banglish, Bengali for Bengali, English for English) without crossing into slurs or threats.\n"
+        f"7. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
+        f"8. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (50,000+ lines across files or modules when requested) without placeholders."
     )
+
+
+def _is_retryable_model_error(err: Exception) -> bool:
+    msg = str(err).upper()
+    return any(code in msg for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED"))
 
 
 def stream_gemini_reply(
@@ -1180,50 +1191,57 @@ def stream_gemini_reply(
     temperature: float,
     allow_continuation: bool = False,
 ):
-    last_errors = []
     for model_name in TEXT_MODELS:
-        try:
-            full_chunks = []
-            continuation_round = 0
-            current_contents = list(contents_payload)
+        for attempt in range(2):
+            try:
+                full_chunks = []
+                continuation_round = 0
+                current_contents = list(contents_payload)
 
-            while True:
-                got_any = False
-                finish_reason = None
-                stream = client.models.generate_content_stream(
-                    model=model_name,
-                    contents=current_contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        max_output_tokens=max_tokens,
-                        temperature=temperature,
-                    ),
-                )
-                for chunk in stream:
-                    txt = getattr(chunk, "text", None) or ""
-                    if txt:
-                        got_any = True
-                        full_chunks.append(txt)
-                        yield txt
-                    for c in getattr(chunk, "candidates", None) or []:
-                        fr = getattr(c, "finish_reason", None)
-                        if fr:
-                            finish_reason = str(fr).upper()
+                while True:
+                    got_any = False
+                    finish_reason = None
+                    stream = client.models.generate_content_stream(
+                        model=model_name,
+                        contents=current_contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            max_output_tokens=max_tokens,
+                            temperature=temperature,
+                        ),
+                    )
+                    for chunk in stream:
+                        txt = getattr(chunk, "text", None) or ""
+                        if txt:
+                            got_any = True
+                            full_chunks.append(txt)
+                            yield txt
+                        for c in getattr(chunk, "candidates", None) or []:
+                            fr = getattr(c, "finish_reason", None)
+                            if fr:
+                                finish_reason = str(fr).upper()
 
-                if not got_any:
-                    raise RuntimeError("empty stream")
+                    if not got_any:
+                        raise RuntimeError("empty stream")
 
-                if allow_continuation and "MAX_TOKENS" in (finish_reason or "") and continuation_round < PRO_MAX_CONTINUATIONS:
-                    continuation_round += 1
-                    tail = "".join(full_chunks)[-2500:]
-                    current_contents = ["Continue seamlessly from here without repeating:\n" + tail]
+                    if (
+                        allow_continuation
+                        and "MAX_TOKENS" in (finish_reason or "")
+                        and continuation_round < PRO_MAX_CONTINUATIONS
+                    ):
+                        continuation_round += 1
+                        tail = "".join(full_chunks)[-2500:]
+                        current_contents = ["Continue seamlessly from here without repeating:\n" + tail]
+                        continue
+                    break
+                return
+            except Exception as e:
+                if _is_retryable_model_error(e) and attempt == 0:
+                    time.sleep(0.8)
                     continue
                 break
-            return
-        except Exception as e:
-            last_errors.append(f"{model_name}: {e}")
 
-    yield "Failed to get a response:\n" + "\n".join(last_errors)
+    yield "⚠️ সার্ভার এখন অতিরিক্ত চাপে আছে, তাই উত্তর দেওয়া যাচ্ছে না। একটু পর আবার চেষ্টা করো।"
 
 
 def enqueue_user_turn(
