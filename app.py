@@ -4,7 +4,7 @@ import os
 import re
 import secrets
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 import requests
@@ -24,10 +24,19 @@ USAGE_DIR = "user_usage"
 PROMO_CODE_BLACK = "NTX-khathyani"
 PROMO_CODE_BLUE = "MAHAMAYA"
 
+PROMO_BLACK_DAYS = 15
+PROMO_BLUE_DAYS = 30
+
+CARD_PLAN_DURATIONS = {
+    "7 Days": 7,
+    "15 Days": 15,
+    "1 Month": 30,
+    "1 Year": 365,
+}
+
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 1200
 FREE_CODE_MAX_OUTPUT_TOKENS = 800
-# High-ceiling output budget for 10,000+ line code workflows (with auto-continuation)
 PRO_MAX_OUTPUT_TOKENS = 65536
 PRO_MAX_CONTINUATIONS = 6
 
@@ -53,7 +62,6 @@ st.markdown(
         padding-bottom: 8.6rem !important;
     }
 
-    /* Compact layout on Premium & Settings pages */
     .page-mode .block-container {
         padding-top: 2.8rem !important;
         padding-bottom: 2.2rem !important;
@@ -66,12 +74,10 @@ st.markdown(
         margin-bottom: 0.55rem !important;
     }
 
-    /* Hide pill composer when not on Chat page */
     .hide-pill .st-key-pill_wrap {
         display: none !important;
     }
 
-    /* Modern Floating Three-Dot Menu Button */
     .st-key-open_menu_btn {
         position: fixed !important;
         top: 0.65rem !important;
@@ -98,7 +104,6 @@ st.markdown(
         border-color: rgba(96, 165, 250, 0.55) !important;
     }
 
-    /* Bold & visible Back to Chat button */
     .st-key-back_to_chat_btn button {
         border-radius: 12px !important;
         font-weight: 800 !important;
@@ -109,28 +114,18 @@ st.markdown(
         border: 1px solid rgba(148, 163, 184, 0.45) !important;
         box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
-    .st-key-back_to_chat_btn button:hover {
-        background: linear-gradient(135deg, #1e293b, #334155) !important;
-        transform: translateY(-1px) !important;
-    }
 
-    /* Dialog Menu Buttons Styling */
     div[data-testid="stDialog"] button {
         border-radius: 12px !important;
         font-weight: 600 !important;
         transition: all 0.18s ease !important;
     }
-    div[data-testid="stDialog"] button:hover {
-        transform: translateY(-1px) !important;
-    }
 
-    /* Hide user and AI avatar boxes completely */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
     }
 
-    /* Chat bubble alignment: User right, AI left */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         flex-direction: row-reverse;
         text-align: right;
@@ -169,7 +164,6 @@ st.markdown(
         line-height: 1.55;
     }
 
-    /* Verified badge next to PRO user's name */
     .pro-name-row {
         display: inline-flex;
         align-items: center;
@@ -193,7 +187,6 @@ st.markdown(
         display: block;
     }
 
-    /* Compact Cancel Premium button */
     .st-key-cancel_pro_btn button {
         border-radius: 999px !important;
         padding: 0.15rem 0.65rem !important;
@@ -202,7 +195,6 @@ st.markdown(
         font-weight: 600 !important;
     }
 
-    /* Gemini-like fixed bottom pill composer — slightly lifted */
     .st-key-pill_wrap {
         position: fixed !important;
         bottom: 2.15rem !important;
@@ -216,13 +208,6 @@ st.markdown(
         box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14) !important;
         border: 1px solid rgba(15, 23, 42, 0.08) !important;
     }
-    @media (prefers-color-scheme: dark) {
-        .st-key-pill_wrap {
-            background: #1e1f22 !important;
-            border-color: rgba(255, 255, 255, 0.12) !important;
-        }
-    }
-
     .st-key-pill_wrap [data-testid="stHorizontalBlock"] {
         display: flex !important;
         flex-direction: row !important;
@@ -237,7 +222,6 @@ st.markdown(
     .st-key-pill_wrap [data-testid="stColumn"]:nth-child(2) {
         flex: 1 1 auto !important;
     }
-
     .st-key-pill_wrap [data-testid="stForm"] {
         border: none !important;
         padding: 0 !important;
@@ -251,18 +235,11 @@ st.markdown(
         background: transparent !important;
         box-shadow: none !important;
         outline: none !important;
-        color: #1f2937 !important;
         font-size: 1rem !important;
         padding-left: 0.25rem !important;
         padding-right: 0.25rem !important;
         height: 2.5rem !important;
     }
-    @media (prefers-color-scheme: dark) {
-        .st-key-pill_wrap .stTextInput input {
-            color: #f3f4f6 !important;
-        }
-    }
-
     .st-key-composer_plus_btn button,
     .st-key-composer_mic_btn button {
         border: none !important;
@@ -274,7 +251,6 @@ st.markdown(
         border-radius: 999px !important;
         font-size: 1.35rem !important;
     }
-
     .st-key-pill_wrap button[kind="primaryFormSubmit"],
     .st-key-pill_wrap button[data-testid="stBaseButton-primaryFormSubmit"] {
         background: #dcebff !important;
@@ -293,6 +269,31 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+def apply_theme_css(theme_mode: str) -> None:
+    if theme_mode == "Dark":
+        st.markdown(
+            """
+            <style>
+            .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
+            .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
+            .st-key-pill_wrap input { color: #f9fafb !important; }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <style>
+            .stApp { background-color: #ffffff !important; color: #111827 !important; }
+            .st-key-pill_wrap { background: #f4f6f9 !important; border-color: rgba(15,23,42,0.08) !important; }
+            .st-key-pill_wrap input { color: #111827 !important; }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 def get_badge_svg(badge_color: str) -> str:
@@ -321,9 +322,7 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "bla
 
 def get_default_settings() -> dict:
     return {
-        "persona_tone": "Grok Close Friend",
-        "emoji_density": "Balanced",
-        "image_mode": "Auto",
+        "theme": "Light",
         "auto_save_history": True,
         "temperature": 0.8,
     }
@@ -364,7 +363,7 @@ def get_subscriptions_file() -> str:
 def get_user_subscription(email: str) -> dict:
     normalized = (email or "").strip().lower()
     if not normalized:
-        return {"plan": "free", "badge": "black"}
+        return {"plan": "free", "badge": "black", "expires_at": None}
     path = get_subscriptions_file()
     if os.path.exists(path):
         try:
@@ -372,6 +371,14 @@ def get_user_subscription(email: str) -> dict:
                 subs = json.load(f)
             entry = subs.get(normalized)
             if isinstance(entry, dict) and entry.get("plan") == "pro":
+                expires_raw = entry.get("expires_at")
+                if expires_raw:
+                    try:
+                        exp_dt = datetime.fromisoformat(expires_raw)
+                        if datetime.now() >= exp_dt:
+                            return {"plan": "free", "badge": "black", "expires_at": expires_raw, "expired": True}
+                    except Exception:
+                        pass
                 badge = entry.get("badge")
                 if not badge:
                     source = str(entry.get("promo_code") or entry.get("source") or "")
@@ -381,13 +388,19 @@ def get_user_subscription(email: str) -> dict:
                         badge = "blue"
                     else:
                         badge = "black"
-                return {"plan": "pro", "badge": badge}
+                return {
+                    "plan": "pro",
+                    "badge": badge,
+                    "expires_at": expires_raw,
+                    "duration_label": entry.get("duration_label", ""),
+                    "expired": False,
+                }
         except Exception:
             pass
-    return {"plan": "free", "badge": "black"}
+    return {"plan": "free", "badge": "black", "expires_at": None, "expired": False}
 
 
-def activate_pro_subscription(email: str, source: str, badge_color: str) -> None:
+def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
     normalized = (email or "").strip().lower()
     path = get_subscriptions_file()
     subs = {}
@@ -399,11 +412,16 @@ def activate_pro_subscription(email: str, source: str, badge_color: str) -> None
                     subs = data
         except Exception:
             subs = {}
+    now = datetime.now()
+    expires_at = now + timedelta(days=duration_days)
     subs[normalized] = {
         "plan": "pro",
         "badge": badge_color,
         "source": source,
-        "activated_at": datetime.now().isoformat(),
+        "duration_days": duration_days,
+        "duration_label": duration_label,
+        "activated_at": now.isoformat(),
+        "expires_at": expires_at.isoformat(),
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(subs, f, ensure_ascii=False, indent=2)
@@ -678,9 +696,7 @@ def generate_or_edit_image(
             "Keep subject consistency, crisp lighting, clean composition, and high studio quality."
         )
     else:
-        parts.append(
-            f"Generate a high-resolution, visually striking, professional image for: {prompt}."
-        )
+        parts.append(f"Generate a high-resolution, visually striking, professional image for: {prompt}.")
 
     errors = []
     for model_name in IMAGE_MODELS:
@@ -688,13 +704,10 @@ def generate_or_edit_image(
             response = client.models.generate_content(
                 model=model_name,
                 contents=parts,
-                config=types.GenerateContentConfig(
-                    response_modalities=["TEXT", "IMAGE"],
-                ),
+                config=types.GenerateContentConfig(response_modalities=["TEXT", "IMAGE"]),
             )
             caption_parts = []
-            candidates = getattr(response, "candidates", None) or []
-            for cand in candidates:
+            for cand in getattr(response, "candidates", None) or []:
                 content = getattr(cand, "content", None)
                 for part in getattr(content, "parts", None) or []:
                     inline = getattr(part, "inline_data", None)
@@ -719,34 +732,20 @@ def generate_or_edit_image(
     return None, "Image generation/editing failed:\n" + "\n".join(errors)
 
 
-def build_system_instruction(plan: str, settings: dict) -> str:
-    tone = settings.get("persona_tone", "Grok Close Friend")
-    emoji_density = settings.get("emoji_density", "Balanced")
-
-    tone_rules = {
-        "Grok Close Friend": "Talk like a smart, witty, warm, and honest close friend (like Grok AI).",
-        "Concise & Sharp": "Keep replies ultra-crisp, direct, and fast without fluff.",
-        "Roaster Mode": "Keep a playful, sharp, sarcastic friend vibe while staying helpful.",
-    }.get(tone, "Talk like a smart, witty, warm, and honest close friend.")
-
-    emoji_rules = {
-        "Minimal": "Use almost no emojis (at most one tiny one only if truly needed).",
-        "Balanced": "Do NOT put emojis on every line; use emojis sparingly only when needed for emphasis.",
-    }.get(emoji_density, "Use emojis sparingly only when needed.")
-
+def build_system_instruction(plan: str) -> str:
     return (
         f"You are {AI_NAME}. Follow these strict rules in every language:\n"
-        f"1. **Personality:** {tone_rules}\n"
-        f"2. **Clean Design & Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. {emoji_rules}\n"
+        f"1. **Tone Mirroring:** Mirror the user's exact tone and formality. If the user is polite or formal, reply respectfully and formally. "
+        f"Only talk like a witty, close friend (Grok style) when the user initiates a casual or close-friend vibe.\n"
+        f"2. **Clean Design & Sparse Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
+        f"Do NOT put emojis on every line; use emojis sparingly only when needed.\n"
         f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it.\n"
         f"4. **Creator Identity:** Your creator is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
-        f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer. "
-        f"Never translate or transliterate '{CREATOR_FULL_NAME}'.\n"
+        f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer.\n"
         f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
         f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
         f"7. **Coding Power & Plan Tier:** Current plan tier is '{plan.upper()}'. "
-        f"If PRO: write massive, complete, modular, production-ready code (10,000+ lines if asked) without skipping sections or placeholders. "
-        f"If FREE: keep answers concise without massive code blocks.\n"
+        f"If PRO: write massive, complete, modular, production-ready code (10,000+ lines if asked) without skipping sections.\n"
         f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
     )
 
@@ -784,8 +783,7 @@ def stream_gemini_reply(
                         got_any = True
                         full_chunks.append(txt)
                         yield txt
-                    candidates = getattr(chunk, "candidates", None) or []
-                    for c in candidates:
+                    for c in getattr(chunk, "candidates", None) or []:
                         fr = getattr(c, "finish_reason", None)
                         if fr:
                             finish_reason = str(fr).upper()
@@ -801,18 +799,15 @@ def stream_gemini_reply(
                     continuation_round += 1
                     tail = "".join(full_chunks)[-2500:]
                     current_contents = [
-                        "Continue the exact previous output seamlessly from where it stopped, without repeating or summarizing:\n"
-                        + tail
+                        "Continue the exact previous output seamlessly from where it stopped, without repeating:\n" + tail
                     ]
                     continue
                 break
-
             return
         except Exception as e:
             last_errors.append(f"{model_name}: {e}")
 
-    fallback_err = "Failed to get a response:\n" + "\n".join(last_errors)
-    yield fallback_err
+    yield "Failed to get a response:\n" + "\n".join(last_errors)
 
 
 def enqueue_user_turn(
@@ -937,9 +932,12 @@ user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
 
 user_settings = get_user_settings(user_id)
+apply_theme_css(user_settings.get("theme", "Light"))
+
 sub_info = get_user_subscription(user_email)
 user_plan = sub_info["plan"]
 user_badge = sub_info["badge"]
+user_expires_at = sub_info.get("expires_at")
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -975,7 +973,17 @@ def get_client(key: str):
 
 
 client = get_client(api_key)
-system_instruction = build_system_instruction(user_plan, user_settings)
+system_instruction = build_system_instruction(user_plan)
+
+
+def format_expiry_text(expires_raw: str | None) -> str:
+    if not expires_raw:
+        return ""
+    try:
+        exp_dt = datetime.fromisoformat(expires_raw)
+        return exp_dt.strftime("%d %b %Y, %I:%M %p")
+    except Exception:
+        return expires_raw
 
 
 def render_premium_page():
@@ -986,6 +994,9 @@ def render_premium_page():
 
     st.markdown("### 👑 THARA PREMIUM")
     st.caption(f"Crafted with vision by {CREATOR_FULL_NAME}")
+
+    if sub_info.get("expired"):
+        st.warning("Your previous PRO subscription has expired. Renew below to continue.")
 
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.7, 0.3], vertical_alignment="center")
@@ -998,16 +1009,21 @@ def render_premium_page():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats, 10,000+ lines code & Image Studio enabled.")
+        exp_text = format_expiry_text(user_expires_at)
+        st.success(f"PRO active ({user_badge.upper()} badge) • Valid until: {exp_text}")
         return
 
     if st.session_state.get("show_card_checkout"):
         st.markdown("#### Card Checkout")
-        st.caption("Unlimited chats • 10,000+ lines code • Golden Verified Badge")
+        st.caption("Choose your duration • Golden Verified Badge")
 
         card_type = st.selectbox(
             "Select Card Type",
             ["Visa", "Mastercard", "Credit Card", "Debit Card"],
+        )
+        duration_label = st.selectbox(
+            "Select Validity / Duration",
+            list(CARD_PLAN_DURATIONS.keys()),
         )
         card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
         card_number = st.text_input("Card Number", placeholder="", max_chars=23)
@@ -1033,10 +1049,11 @@ def render_premium_page():
                 elif len(clean_cvv) not in (3, 4):
                     st.error("Invalid CVV.")
                 else:
-                    activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold")
+                    days = CARD_PLAN_DURATIONS[duration_label]
+                    activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
                     st.session_state["show_card_checkout"] = False
                     st.session_state["active_page"] = "chat"
-                    st.session_state["status_toast"] = ("success", "Successfully purchased premium")
+                    st.session_state["status_toast"] = ("success", f"PRO activated for {duration_label}")
                     st.rerun()
         with c_back:
             if st.button("Back", use_container_width=True):
@@ -1044,7 +1061,7 @@ def render_premium_page():
                 st.rerun()
         return
 
-    st.info("PRO perks: Unlimited chats, 10,000+ lines code, AI Image Studio, and tier-based Verified Badge.")
+    st.info("Card plans: 7 Days, 15 Days, 1 Month, or 1 Year (Gold Badge). Promo codes: 15 Days (Black) / 1 Month (Blue).")
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
         st.session_state["show_card_checkout"] = True
@@ -1056,14 +1073,14 @@ def render_premium_page():
     if st.button("Apply Promo Code", use_container_width=True):
         code = promo_input.strip()
         if code == PROMO_CODE_BLACK:
-            activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black")
+            activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "Successfully purchased premium")
+            st.session_state["status_toast"] = ("success", "PRO activated for 15 Days")
             st.rerun()
         elif code == PROMO_CODE_BLUE:
-            activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue")
+            activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "Successfully purchased premium")
+            st.session_state["status_toast"] = ("success", "PRO activated for 1 Month")
             st.rerun()
         else:
             st.error("Invalid promo code.")
@@ -1075,65 +1092,48 @@ def render_settings_page():
         st.rerun()
 
     st.markdown("### ⚙️ Settings")
-    st.caption(f"Account: {user_email}")
     st.divider()
 
-    tone_opts = ["Grok Close Friend", "Concise & Sharp", "Roaster Mode"]
-    emoji_opts = ["Balanced", "Minimal"]
-    img_opts = ["Auto", "Create", "Pro Edit"]
+    with st.expander("👤 Manage Account", expanded=True):
+        st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
+        exp_note = f" • Until {format_expiry_text(user_expires_at)}" if user_plan == "pro" and user_expires_at else ""
+        st.caption(f"{user_email} • {user_plan.upper()}{exp_note}")
+        c_switch, c_out = st.columns(2)
+        with c_switch:
+            if st.button("Switch Google Account", use_container_width=True):
+                logout_user()
+        with c_out:
+            if st.button("Logout", use_container_width=True):
+                logout_user()
 
-    tone = st.selectbox(
-        "Personality & Tone",
-        tone_opts,
-        index=tone_opts.index(user_settings.get("persona_tone", "Grok Close Friend")),
+    theme_opts = ["Light", "Dark"]
+    current_theme = user_settings.get("theme", "Light")
+    selected_theme = st.radio(
+        "Appearance",
+        theme_opts,
+        index=theme_opts.index(current_theme) if current_theme in theme_opts else 0,
+        horizontal=True,
     )
-    emoji_density = st.selectbox(
-        "Emoji Frequency",
-        emoji_opts,
-        index=emoji_opts.index(user_settings.get("emoji_density", "Balanced")),
-    )
-    image_mode = st.selectbox(
-        "Image Studio Mode",
-        img_opts,
-        index=img_opts.index(user_settings.get("image_mode", "Auto")),
-    )
-    temperature = st.slider(
-        "Creativity (Temperature)",
-        min_value=0.1,
-        max_value=1.3,
-        value=float(user_settings.get("temperature", 0.8)),
-        step=0.1,
-    )
+
     auto_save = st.toggle(
         "Auto-save Chat History",
         value=bool(user_settings.get("auto_save_history", True)),
     )
 
-    st.divider()
-    if user_plan == "pro":
-        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)** • Output limit: **65,536 tokens + Auto-continue**")
-    else:
-        used_today = get_daily_usage(user_id)
-        st.caption(f"Plan: **FREE** • Today's usage: **{used_today}/{FREE_DAILY_MSG_LIMIT}**")
-
-    c_save, c_reset = st.columns(2)
+    c_save, c_clear = st.columns(2)
     with c_save:
         if st.button("Save Settings", type="primary", use_container_width=True):
-            user_settings.update(
-                {
-                    "persona_tone": tone,
-                    "emoji_density": emoji_density,
-                    "image_mode": image_mode,
-                    "temperature": temperature,
-                    "auto_save_history": auto_save,
-                }
-            )
+            user_settings["theme"] = selected_theme
+            user_settings["auto_save_history"] = auto_save
             st.session_state["status_toast"] = ("success", "Settings saved")
             st.rerun()
-    with c_reset:
-        if st.button("Reset Defaults", use_container_width=True):
-            st.session_state[f"settings_{user_id}"] = get_default_settings()
-            st.session_state["status_toast"] = ("info", "Settings reset to default")
+    with c_clear:
+        if st.button("Clear Current Chat", use_container_width=True):
+            cur_chats = st.session_state[chats_key]
+            cur_active = st.session_state[active_key]
+            cur_chats[cur_active]["messages"] = []
+            save_all_chats(user_id, cur_chats, auto_save=True)
+            st.session_state["status_toast"] = ("info", "Chat cleared")
             st.rerun()
 
 
@@ -1150,7 +1150,7 @@ def open_menu_dialog():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)**")
+        st.caption(f"Plan: **PRO ({user_badge.upper()})** • Until {format_expiry_text(user_expires_at)}")
     else:
         used_today = get_daily_usage(user_id)
         st.markdown(render_name_with_badge(user_full_name, False), unsafe_allow_html=True)
@@ -1279,7 +1279,6 @@ def open_voice_dialog():
                 st.rerun()
 
 
-# Fixed top-left three-dot menu button
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
     open_menu_dialog()
 
@@ -1300,7 +1299,6 @@ if active_page == "settings":
     render_settings_page()
     st.stop()
 
-# Top header
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
@@ -1318,7 +1316,6 @@ for msg in messages:
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
 
-# Stream pending AI reply right after user's message is already visible
 pending_turn = st.session_state.get("pending_turn")
 if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     clean_text = pending_turn.get("clean_text", "")
@@ -1326,15 +1323,11 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     gemini_parts = pending_turn.get("gemini_parts", [])
     auto_save = bool(user_settings.get("auto_save_history", True))
 
-    image_mode = user_settings.get("image_mode", "Auto")
     prev_messages = messages[:-1]
-    want_edit = (image_mode == "Pro Edit") or (
-        image_mode == "Auto"
-        and (image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None))
+    want_edit = image_path is not None or (
+        is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None
     )
-    want_create = (image_mode == "Create") or (
-        image_mode == "Auto" and not want_edit and is_image_create_request(clean_text)
-    )
+    want_create = (not want_edit) and is_image_create_request(clean_text)
 
     with st.chat_message("assistant"):
         if want_edit or want_create:
@@ -1408,7 +1401,6 @@ if pending_att or pending_voice:
             st.session_state.pop("pending_voice", None)
             st.rerun()
 
-# Gemini-style pill composer: [+] [Ask Thara AI...] [➤] [🎤]
 msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
 submitted = False
 typed_text = ""
