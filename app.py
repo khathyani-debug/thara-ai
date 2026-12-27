@@ -34,6 +34,9 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
+TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3.5-flash-image"]
+
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
 st.markdown(
@@ -49,20 +52,20 @@ st.markdown(
         padding-bottom: 8.6rem !important;
     }
 
-    /* Compact layout on Premium page so Promo Code fits without heavy scrolling */
-    .premium-mode .block-container {
+    /* Compact layout on Premium & Settings pages */
+    .page-mode .block-container {
         padding-top: 2.8rem !important;
-        padding-bottom: 1.4rem !important;
+        padding-bottom: 2.2rem !important;
     }
-    .premium-mode hr {
+    .page-mode hr {
         margin: 0.55rem 0 !important;
     }
-    .premium-mode [data-testid="stAlert"] {
+    .page-mode [data-testid="stAlert"] {
         padding: 0.55rem 0.8rem !important;
         margin-bottom: 0.55rem !important;
     }
 
-    /* Hide pill composer when on Premium page */
+    /* Hide pill composer when not on Chat page */
     .hide-pill .st-key-pill_wrap {
         display: none !important;
     }
@@ -315,6 +318,27 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "bla
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
+def get_default_settings() -> dict:
+    return {
+        "persona_tone": "Grok Close Friend",
+        "emoji_density": "Balanced",
+        "image_mode": "Auto",
+        "auto_save_history": True,
+        "temperature": 0.8,
+    }
+
+
+def get_user_settings(user_id: str) -> dict:
+    key = f"settings_{user_id}"
+    defaults = get_default_settings()
+    if key not in st.session_state:
+        st.session_state[key] = defaults.copy()
+    else:
+        for k, v in defaults.items():
+            st.session_state[key].setdefault(k, v)
+    return st.session_state[key]
+
+
 def get_oauth_config() -> dict:
     cfg = {}
     try:
@@ -495,7 +519,9 @@ def load_all_chats(user_key: str) -> dict:
         return {}
 
 
-def save_all_chats(user_key: str, chats: dict) -> None:
+def save_all_chats(user_key: str, chats: dict, auto_save: bool = True) -> None:
+    if not auto_save:
+        return
     path = get_history_file(user_key)
     try:
         with open(path, "w", encoding="utf-8") as f:
@@ -504,14 +530,14 @@ def save_all_chats(user_key: str, chats: dict) -> None:
         pass
 
 
-def create_new_chat(user_key: str, chats: dict) -> str:
+def create_new_chat(user_key: str, chats: dict, auto_save: bool = True) -> str:
     chat_id = str(uuid.uuid4())[:8]
     chats[chat_id] = {
         "title": "New Chat",
         "updated_at": datetime.now().strftime("%d %b %H:%M"),
         "messages": [],
     }
-    save_all_chats(user_key, chats)
+    save_all_chats(user_key, chats, auto_save=auto_save)
     return chat_id
 
 
@@ -572,7 +598,10 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
 
 
 def logout_user() -> None:
-    keys_to_clear = [k for k in st.session_state.keys() if k.startswith(("chats_", "active_chat_"))]
+    keys_to_clear = [
+        k for k in st.session_state.keys()
+        if k.startswith(("chats_", "active_chat_", "settings_"))
+    ]
     for k in keys_to_clear:
         del st.session_state[k]
     st.session_state.pop("google_user", None)
@@ -596,15 +625,139 @@ def is_long_code_request(text: str) -> bool:
     return any(k in lowered for k in keywords)
 
 
+def is_image_create_request(text: str) -> bool:
+    lowered = (text or "").lower()
+    patterns = [
+        r"\b(create|generate|draw|make|design|render)\b.*\b(image|picture|photo|logo|wallpaper|art|illustration)\b",
+        r"(ইমেজ|ছবি|লোগো|ওয়ালপেপার|আর্ট).*(বানা|তৈরি|আঁক|ডিজাইন|ক্রিয়েট)",
+    ]
+    return any(re.search(p, lowered) for p in patterns)
+
+
+def is_image_edit_request(text: str) -> bool:
+    lowered = (text or "").lower()
+    patterns = [
+        r"\b(edit|retouch|enhance|upscale|colorize|remove background|change background|fix)\b.*\b(image|photo|picture)?\b",
+        r"(এডিট|রিটাচ|কালার|ব্যাকগ্রাউন্ড|সুন্দর কর|প্রফেশনাল কর).*(ছবি|ইমেজ)?",
+    ]
+    return any(re.search(p, lowered) for p in patterns)
+
+
+def find_latest_image_path(messages: list) -> str | None:
+    for msg in reversed(messages):
+        p = msg.get("image_path")
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def generate_or_edit_image(
+    client: genai.Client,
+    media_dir: str,
+    prompt: str,
+    source_image_path: str | None = None,
+    is_edit: bool = False,
+) -> tuple[str | None, str]:
+    parts = []
+    if is_edit and source_image_path and os.path.exists(source_image_path):
+        with open(source_image_path, "rb") as f:
+            src_bytes = f.read()
+        ext = os.path.splitext(source_image_path)[1].lower()
+        mime_map = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+        }
+        mime = mime_map.get(ext, "image/png")
+        parts.append(types.Part.from_bytes(data=src_bytes, mime_type=mime))
+        parts.append(
+            f"Professionally edit this image according to the user's request: {prompt}. "
+            "Keep subject consistency, crisp lighting, clean composition, and high studio quality."
+        )
+    else:
+        parts.append(
+            f"Generate a high-resolution, visually striking, professional image for: {prompt}."
+        )
+
+    errors = []
+    for model_name in IMAGE_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=parts,
+                config=types.GenerateContentConfig(
+                    response_modalities=["TEXT", "IMAGE"],
+                ),
+            )
+            caption_parts = []
+            candidates = getattr(response, "candidates", None) or []
+            for cand in candidates:
+                content = getattr(cand, "content", None)
+                for part in getattr(content, "parts", None) or []:
+                    inline = getattr(part, "inline_data", None)
+                    if inline and getattr(inline, "data", None):
+                        mime = getattr(inline, "mime_type", "image/png") or "image/png"
+                        ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                        prefix = "edited" if is_edit else "gen"
+                        out_path = os.path.join(media_dir, f"{prefix}_{uuid.uuid4().hex[:8]}.{ext}")
+                        with open(out_path, "wb") as f:
+                            f.write(inline.data)
+                        note = " ".join(caption_parts).strip() or (
+                            "Edited your image professionally." if is_edit else "Here is your generated image."
+                        )
+                        return out_path, note
+                    txt = getattr(part, "text", None)
+                    if txt:
+                        caption_parts.append(txt.strip())
+            errors.append(f"{model_name}: no image returned")
+        except Exception as e:
+            errors.append(f"{model_name}: {e}")
+
+    return None, "Image generation/editing failed:\n" + "\n".join(errors)
+
+
+def build_system_instruction(plan: str, settings: dict) -> str:
+    tone = settings.get("persona_tone", "Grok Close Friend")
+    emoji_density = settings.get("emoji_density", "Balanced")
+
+    tone_rules = {
+        "Grok Close Friend": "Talk like a smart, witty, warm, and honest close friend (like Grok AI).",
+        "Concise & Sharp": "Keep replies ultra-crisp, direct, and fast without fluff.",
+        "Roaster Mode": "Keep a playful, sharp, sarcastic friend vibe while staying helpful.",
+    }.get(tone, "Talk like a smart, witty, warm, and honest close friend.")
+
+    emoji_rules = {
+        "Minimal": "Use almost no emojis (at most one tiny one only if truly needed).",
+        "Balanced": "Do NOT put emojis on every line; use emojis sparingly only when needed for emphasis.",
+    }.get(emoji_density, "Use emojis sparingly only when needed.")
+
+    return (
+        f"You are {AI_NAME}. Follow these strict rules in every language:\n"
+        f"1. **Personality:** {tone_rules}\n"
+        f"2. **Clean Design & Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. {emoji_rules}\n"
+        f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it.\n"
+        f"4. **Creator Identity:** Your creator is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
+        f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer. "
+        f"Never translate or transliterate '{CREATOR_FULL_NAME}'.\n"
+        f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
+        f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
+        f"7. **Coding Power & Plan Tier:** Current plan tier is '{plan.upper()}'. "
+        f"If PRO: write complete, modular code up to 2000+ lines without truncation. "
+        f"If FREE: keep answers concise without massive code blocks.\n"
+        f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
+    )
+
+
 def send_turn(
     client: genai.Client,
-    system_instruction: str,
     user_id: str,
     plan: str,
     media_dir: str,
     chats: dict,
     active_chat: dict,
     user_text: str,
+    settings: dict,
     attachment: dict | None = None,
     voice: dict | None = None,
 ) -> None:
@@ -617,6 +770,7 @@ def send_turn(
             )
             return
 
+    auto_save = bool(settings.get("auto_save_history", True))
     messages = active_chat["messages"]
     clean_text = (user_text or "").strip()
     audio_path = None
@@ -658,8 +812,36 @@ def send_turn(
     if active_chat["title"] == "New Chat":
         active_chat["title"] = clean_text[:28] + ("..." if len(clean_text) > 28 else "")
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, chats)
+    save_all_chats(user_id, chats, auto_save=auto_save)
 
+    image_mode = settings.get("image_mode", "Auto")
+    want_edit = (image_mode == "Pro Edit") or (
+        image_mode == "Auto" and (image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(messages[:-1]) is not None))
+    )
+    want_create = (image_mode == "Create") or (
+        image_mode == "Auto" and not want_edit and is_image_create_request(clean_text)
+    )
+
+    if want_edit or want_create:
+        src_img = image_path or find_latest_image_path(messages[:-1])
+        out_img, note = generate_or_edit_image(
+            client,
+            media_dir,
+            clean_text or "Enhance this image professionally",
+            source_image_path=src_img,
+            is_edit=want_edit and src_img is not None,
+        )
+        if plan != "pro":
+            increment_daily_usage(user_id)
+        assistant_msg = {"role": "assistant", "content": note}
+        if out_img:
+            assistant_msg["image_path"] = out_img
+        messages.append(assistant_msg)
+        active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+        save_all_chats(user_id, chats, auto_save=auto_save)
+        return
+
+    system_instruction = build_system_instruction(plan, settings)
     recent_messages = messages[-14:] if plan == "pro" else messages[-6:]
     history_lines = [
         f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
@@ -676,10 +858,10 @@ def send_turn(
     else:
         max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
 
-    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    temp_val = float(settings.get("temperature", 0.8))
     reply = None
     errors = []
-    for model_name in models_to_try:
+    for model_name in TEXT_MODELS:
         try:
             response = client.models.generate_content(
                 model=model_name,
@@ -687,7 +869,7 @@ def send_turn(
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     max_output_tokens=max_tokens,
-                    temperature=0.8,
+                    temperature=temp_val,
                 ),
             )
             text = (getattr(response, "text", None) or "").strip()
@@ -706,7 +888,7 @@ def send_turn(
 
     messages.append({"role": "assistant", "content": reply})
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, chats)
+    save_all_chats(user_id, chats, auto_save=auto_save)
 
 
 # --- Google OAuth Gate ---
@@ -757,6 +939,7 @@ user_email = google_user["email"]
 user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
 
+user_settings = get_user_settings(user_id)
 sub_info = get_user_subscription(user_email)
 user_plan = sub_info["plan"]
 user_badge = sub_info["badge"]
@@ -769,7 +952,7 @@ if chats_key not in st.session_state:
     st.session_state[chats_key] = load_all_chats(user_id)
 
 if not st.session_state[chats_key]:
-    first_id = create_new_chat(user_id, st.session_state[chats_key])
+    first_id = create_new_chat(user_id, st.session_state[chats_key], auto_save=user_settings["auto_save_history"])
     st.session_state[active_key] = first_id
 
 if active_key not in st.session_state or st.session_state[active_key] not in st.session_state[chats_key]:
@@ -795,24 +978,7 @@ def get_client(key: str):
 
 
 client = get_client(api_key)
-
-system_instruction = (
-    f"You are {AI_NAME}. Follow these strict rules in every language:\n"
-    f"1. **Personality (Grok-style Close Friend):** Talk like a smart, witty, warm, and honest close friend (like Grok AI). "
-    f"Be natural, fast, engaging, and fun—never robotic.\n"
-    f"2. **Clean Design & Sparse Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
-    f"Do NOT put emojis on every line; use emojis sparingly only when truly needed for emphasis.\n"
-    f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it.\n"
-    f"4. **Creator Identity:** Your creator is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
-    f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer. "
-    f"Never translate or transliterate '{CREATOR_FULL_NAME}'.\n"
-    f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
-    f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
-    f"7. **Coding Power & Plan Tier:** Current plan tier is '{user_plan.upper()}'. "
-    f"If PRO: write complete, modular code up to 2000+ lines without truncation. "
-    f"If FREE: keep answers concise without massive code blocks.\n"
-    f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
-)
+system_instruction = build_system_instruction(user_plan, user_settings)
 
 
 def render_premium_page():
@@ -821,7 +987,7 @@ def render_premium_page():
         st.session_state["show_card_checkout"] = False
         st.rerun()
 
-    st.markdown("### THARA PREMIUM")
+    st.markdown("### 👑 THARA PREMIUM")
     st.caption(f"Crafted with vision by {CREATOR_FULL_NAME}")
 
     if user_plan == "pro":
@@ -835,7 +1001,7 @@ def render_premium_page():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
+        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats, 2000+ lines code & Image Studio enabled.")
         return
 
     if st.session_state.get("show_card_checkout"):
@@ -881,7 +1047,7 @@ def render_premium_page():
                 st.rerun()
         return
 
-    st.info("PRO perks: Unlimited chats, 2000+ lines code generation, and tier-based Verified Badge.")
+    st.info("PRO perks: Unlimited chats, 2000+ lines code, AI Image Studio, and tier-based Verified Badge.")
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
         st.session_state["show_card_checkout"] = True
@@ -906,6 +1072,74 @@ def render_premium_page():
             st.error("Invalid promo code.")
 
 
+def render_settings_page():
+    if st.button("← Back to Chat", key="back_to_chat_btn"):
+        st.session_state["active_page"] = "chat"
+        st.rerun()
+
+    st.markdown("### ⚙️ Settings")
+    st.caption(f"Account: {user_email}")
+    st.divider()
+
+    tone_opts = ["Grok Close Friend", "Concise & Sharp", "Roaster Mode"]
+    emoji_opts = ["Balanced", "Minimal"]
+    img_opts = ["Auto", "Create", "Pro Edit"]
+
+    tone = st.selectbox(
+        "Personality & Tone",
+        tone_opts,
+        index=tone_opts.index(user_settings.get("persona_tone", "Grok Close Friend")),
+    )
+    emoji_density = st.selectbox(
+        "Emoji Frequency",
+        emoji_opts,
+        index=emoji_opts.index(user_settings.get("emoji_density", "Balanced")),
+    )
+    image_mode = st.selectbox(
+        "Image Studio Mode",
+        img_opts,
+        index=img_opts.index(user_settings.get("image_mode", "Auto")),
+    )
+    temperature = st.slider(
+        "Creativity (Temperature)",
+        min_value=0.1,
+        max_value=1.3,
+        value=float(user_settings.get("temperature", 0.8)),
+        step=0.1,
+    )
+    auto_save = st.toggle(
+        "Auto-save Chat History",
+        value=bool(user_settings.get("auto_save_history", True)),
+    )
+
+    st.divider()
+    if user_plan == "pro":
+        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)** • Output limit: **32,768 tokens**")
+    else:
+        used_today = get_daily_usage(user_id)
+        st.caption(f"Plan: **FREE** • Today's usage: **{used_today}/{FREE_DAILY_MSG_LIMIT}**")
+
+    c_save, c_reset = st.columns(2)
+    with c_save:
+        if st.button("Save Settings", type="primary", use_container_width=True):
+            user_settings.update(
+                {
+                    "persona_tone": tone,
+                    "emoji_density": emoji_density,
+                    "image_mode": image_mode,
+                    "temperature": temperature,
+                    "auto_save_history": auto_save,
+                }
+            )
+            st.session_state["status_toast"] = ("success", "Settings saved")
+            st.rerun()
+    with c_reset:
+        if st.button("Reset Defaults", use_container_width=True):
+            st.session_state[f"settings_{user_id}"] = get_default_settings()
+            st.session_state["status_toast"] = ("info", "Settings reset to default")
+            st.rerun()
+
+
 @st.dialog("Menu & Chat History")
 def open_menu_dialog():
     if user_plan == "pro":
@@ -926,10 +1160,13 @@ def open_menu_dialog():
         st.caption(user_email)
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
-    if st.button("Try Premium", type="primary", use_container_width=True):
+    if st.button("👑 Try Premium", type="primary", use_container_width=True):
         st.session_state["active_page"] = "premium"
-        st.session_state["show_premium_dialog"] = False
         st.session_state["show_card_checkout"] = False
+        st.rerun()
+
+    if st.button("⚙️ Settings", use_container_width=True):
+        st.session_state["active_page"] = "settings"
         st.rerun()
 
     if st.button("Logout", use_container_width=True):
@@ -940,16 +1177,16 @@ def open_menu_dialog():
     cur_active = st.session_state[active_key]
 
     if st.button("New Chat", use_container_width=True):
-        new_id = create_new_chat(user_id, cur_chats)
+        new_id = create_new_chat(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
         st.session_state[active_key] = new_id
         st.session_state["active_page"] = "chat"
         st.rerun()
 
     if st.button("Delete Current Chat", use_container_width=True):
         del cur_chats[cur_active]
-        save_all_chats(user_id, cur_chats)
+        save_all_chats(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
         if not cur_chats:
-            st.session_state[active_key] = create_new_chat(user_id, cur_chats)
+            st.session_state[active_key] = create_new_chat(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
         else:
             st.session_state[active_key] = next(iter(cur_chats))
         st.session_state["active_page"] = "chat"
@@ -957,8 +1194,8 @@ def open_menu_dialog():
 
     if st.button("Clear All History for This User", use_container_width=True):
         st.session_state[chats_key] = {}
-        save_all_chats(user_id, {})
-        st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
+        save_all_chats(user_id, {}, auto_save=True)
+        st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key], auto_save=user_settings["auto_save_history"])
         st.session_state["active_page"] = "chat"
         st.rerun()
 
@@ -984,20 +1221,20 @@ def open_attach_dialog():
         "Choose an image or document",
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
     )
-    caption = st.text_input("Write a message / question (optional)", placeholder="")
+    caption = st.text_input("Write a message / edit instruction (optional)", placeholder="")
     if file is not None:
         c1, c2 = st.columns(2)
         with c1:
             if st.button("Send Now", type="primary", use_container_width=True):
                 send_turn(
                     client,
-                    system_instruction,
                     user_id,
                     user_plan,
                     media_dir,
                     st.session_state[chats_key],
                     active_chat,
                     caption,
+                    user_settings,
                     attachment={
                         "name": file.name,
                         "mime": file.type or "application/octet-stream",
@@ -1025,13 +1262,13 @@ def open_voice_dialog():
             if st.button("Send Voice", type="primary", use_container_width=True):
                 send_turn(
                     client,
-                    system_instruction,
                     user_id,
                     user_plan,
                     media_dir,
                     st.session_state[chats_key],
                     active_chat,
                     note,
+                    user_settings,
                     voice={
                         "mime": audio.type or "audio/wav",
                         "bytes": audio.getvalue(),
@@ -1059,8 +1296,13 @@ if status_toast:
     st.toast(msg, icon="✅" if kind == "success" else "ℹ️")
 
 if active_page == "premium":
-    st.markdown('<div class="hide-pill premium-mode"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
     render_premium_page()
+    st.stop()
+
+if active_page == "settings":
+    st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
+    render_settings_page()
     st.stop()
 
 # Top header
@@ -1126,13 +1368,13 @@ with st.container(key="pill_wrap"):
 if submitted and (typed_text.strip() or pending_att or pending_voice):
     send_turn(
         client,
-        system_instruction,
         user_id,
         user_plan,
         media_dir,
         st.session_state[chats_key],
         active_chat,
         typed_text,
+        user_settings,
         attachment=pending_att,
         voice=pending_voice,
     )
