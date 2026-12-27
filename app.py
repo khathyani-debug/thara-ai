@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -16,6 +18,8 @@ from header import render_logo
 AI_NAME = "Thara AI"
 CREATOR_NAME = "MASUM (NTX)"
 CREATOR_FULL_NAME = "MASUM (NTX)"
+
+DEFAULT_ADMIN_EMAILS = {"khathyani@gmail.com"}
 
 HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
@@ -115,17 +119,6 @@ st.markdown(
     .checkout-page input,
     .checkout-page [data-baseweb="select"] > div {
         font-weight: 700 !important;
-    }
-
-    .card-logo-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 6px 12px;
-        border-radius: 10px;
-        border: 1px solid rgba(128, 128, 128, 0.35);
-        font-weight: 700;
-        font-size: 0.88rem;
     }
 
     .hide-pill .st-key-pill_wrap {
@@ -470,13 +463,24 @@ def get_oauth_config() -> dict:
 
 
 def get_admin_emails() -> set[str]:
+    emails = set(DEFAULT_ADMIN_EMAILS)
     try:
-        raw = st.secrets.get("admin_emails", [])
-        if isinstance(raw, str):
-            return {e.strip().lower() for e in raw.split(",") if e.strip()}
-        return {str(e).strip().lower() for e in raw if str(e).strip()}
+        for key in ("admin_emails", "ADMIN_EMAILS"):
+            raw = st.secrets.get(key)
+            if isinstance(raw, str):
+                emails.update(e.strip().lower() for e in raw.split(",") if e.strip())
+            elif isinstance(raw, (list, tuple, set)):
+                emails.update(str(e).strip().lower() for e in raw if str(e).strip())
+        oauth_sec = st.secrets.get("google_oauth", {})
+        if isinstance(oauth_sec, dict) and "admin_emails" in oauth_sec:
+            raw = oauth_sec["admin_emails"]
+            if isinstance(raw, str):
+                emails.update(e.strip().lower() for e in raw.split(",") if e.strip())
+            elif isinstance(raw, (list, tuple, set)):
+                emails.update(str(e).strip().lower() for e in raw if str(e).strip())
     except Exception:
-        return set()
+        pass
+    return emails
 
 
 def is_admin_user(email: str) -> bool:
@@ -489,51 +493,50 @@ def get_subscriptions_file() -> str:
     return os.path.join(USAGE_DIR, "subscriptions.json")
 
 
-def get_user_subscription(email: str) -> dict:
-    normalized = (email or "").strip().lower()
-    if not normalized:
-        return {"plan": "free", "badge": "black", "expired": False}
+def load_subscriptions() -> dict:
     path = get_subscriptions_file()
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
-                subs = json.load(f)
-            entry = subs.get(normalized)
-            if isinstance(entry, dict) and entry.get("plan") == "pro":
-                expires_raw = entry.get("expires_at")
-                if expires_raw:
-                    try:
-                        if datetime.now() >= datetime.fromisoformat(expires_raw):
-                            return {"plan": "free", "badge": "black", "expired": True}
-                    except Exception:
-                        pass
-                badge = entry.get("badge")
-                if not badge:
-                    source = str(entry.get("promo_code") or entry.get("source") or "")
-                    if source.startswith("CARD-"):
-                        badge = "gold"
-                    elif source == PROMO_CODE_BLUE:
-                        badge = "blue"
-                    else:
-                        badge = "black"
-                return {"plan": "pro", "badge": badge, "expired": False}
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
         except Exception:
             pass
+    return {}
+
+
+def get_user_subscription(email: str) -> dict:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return {"plan": "free", "badge": "black", "expired": False}
+    subs = load_subscriptions()
+    entry = subs.get(normalized)
+    if isinstance(entry, dict) and entry.get("plan") == "pro":
+        expires_raw = entry.get("expires_at")
+        if expires_raw:
+            try:
+                if datetime.now() >= datetime.fromisoformat(expires_raw):
+                    return {"plan": "free", "badge": "black", "expired": True}
+            except Exception:
+                pass
+        badge = entry.get("badge")
+        if not badge:
+            source = str(entry.get("promo_code") or entry.get("source") or "")
+            if source.startswith("CARD-"):
+                badge = "gold"
+            elif source == PROMO_CODE_BLUE:
+                badge = "blue"
+            else:
+                badge = "black"
+        return {"plan": "pro", "badge": badge, "expired": False}
     return {"plan": "free", "badge": "black", "expired": False}
 
 
 def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
     normalized = (email or "").strip().lower()
     path = get_subscriptions_file()
-    subs = {}
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    subs = data
-        except Exception:
-            subs = {}
+    subs = load_subscriptions()
     now = datetime.now()
     subs[normalized] = {
         "plan": "pro",
@@ -544,25 +547,23 @@ def activate_pro_subscription(email: str, source: str, badge_color: str, duratio
         "activated_at": now.isoformat(),
         "expires_at": (now + timedelta(days=duration_days)).isoformat(),
     }
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(subs, f, ensure_ascii=False, indent=2)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(subs, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 
 def cancel_pro_subscription(email: str) -> None:
     normalized = (email or "").strip().lower()
     path = get_subscriptions_file()
-    subs = {}
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    subs = data
-        except Exception:
-            subs = {}
+    subs = load_subscriptions()
     subs[normalized] = {"plan": "free", "cancelled_at": datetime.now().isoformat()}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(subs, f, ensure_ascii=False, indent=2)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(subs, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 
 def is_valid_card_number(card_num: str) -> bool:
@@ -745,29 +746,53 @@ def record_login_event(user_info: dict) -> None:
         pass
 
 
+def load_login_logs() -> list[dict]:
+    log_path = os.path.join(USAGE_DIR, "login_logs.json")
+    if not os.path.exists(log_path):
+        return []
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
 def render_admin_stats(current_user_email: str) -> None:
     if not is_admin_user(current_user_email):
         return
 
-    log_path = os.path.join(USAGE_DIR, "login_logs.json")
-    logs = []
-    if os.path.exists(log_path):
-        try:
-            with open(log_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list):
-                    logs = data
-        except Exception:
-            logs = []
+    logs = load_login_logs()
+    subs = load_subscriptions()
 
     unique_users = {item.get("email") for item in logs if item.get("email")}
+    pro_count = sum(1 for v in subs.values() if isinstance(v, dict) and v.get("plan") == "pro")
+
     st.divider()
     st.markdown("### 📊 Admin Analytics")
-    c1, c2 = st.columns(2)
-    c1.metric("Total Unique Users", len(unique_users))
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Unique Users", len(unique_users))
     c2.metric("Total Logins", len(logs))
+    c3.metric("Active PRO", pro_count)
 
     if logs:
+        csv_buf = io.StringIO()
+        writer = csv.DictWriter(csv_buf, fieldnames=["full_name", "email", "logged_in_at", "user_key"])
+        writer.writeheader()
+        for row in logs:
+            writer.writerow({
+                "full_name": row.get("full_name", ""),
+                "email": row.get("email", ""),
+                "logged_in_at": row.get("logged_in_at", ""),
+                "user_key": row.get("user_key", ""),
+            })
+        st.download_button(
+            "⬇️ Download Login Logs (CSV)",
+            data=csv_buf.getvalue().encode("utf-8"),
+            file_name="thara_login_logs.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
         for item in reversed(logs[-30:]):
             st.caption(f"{item.get('full_name')} ({item.get('email')}) — {item.get('logged_in_at')}")
     else:
@@ -778,7 +803,7 @@ def logout_user() -> None:
     for k in [k for k in st.session_state.keys() if k.startswith(("chats_", "active_chat_", "settings_"))]:
         del st.session_state[k]
     for k in [
-        "google_user", "oauth_state", "pending_attachment", "pending_voice",
+        "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
         "pending_turn", "confirm_clear_all_history", "active_page", "status_toast",
     ]:
         st.session_state.pop(k, None)
@@ -1031,6 +1056,7 @@ if auth_code and "google_user" not in st.session_state:
                 user_info = exchange_code_for_user(oauth_cfg, auth_code)
             st.session_state["google_user"] = user_info
             record_login_event(user_info)
+            st.session_state["login_logged"] = True
             st.session_state.pop("oauth_state", None)
             st.query_params.clear()
             st.rerun()
@@ -1050,6 +1076,10 @@ if "google_user" not in st.session_state:
     st.stop()
 
 google_user = st.session_state["google_user"]
+if not st.session_state.get("login_logged"):
+    record_login_event(google_user)
+    st.session_state["login_logged"] = True
+
 user_email = google_user["email"]
 user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
@@ -1109,7 +1139,7 @@ def render_checkout_page():
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
     card_type = st.selectbox("Card Type", CARD_OPTIONS)
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
-    card_number = st.text_input("Card Number", placeholder="", max_chars=23)
+    card_number = st.text_input("Card Number", placeholder="", max_chars=25)
 
     c_exp, c_cvv = st.columns(2)
     with c_exp:
