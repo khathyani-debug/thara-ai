@@ -853,6 +853,43 @@ def render_admin_stats(current_user_email: str) -> None:
     c3.metric("Active PRO", pro_count)
     c4.metric("Blocked", blocked_count)
 
+    st.markdown("#### 🚫 Direct Block by Email")
+    b_col1, b_col2 = st.columns([0.74, 0.26], vertical_alignment="bottom")
+    with b_col1:
+        direct_block_email = st.text_input(
+            "Enter email to block",
+            placeholder="user@gmail.com",
+            key="admin_direct_block_email",
+        )
+    with b_col2:
+        if st.button("Block Now", key="admin_direct_block_btn", type="primary", use_container_width=True):
+            target = (direct_block_email or "").strip().lower()
+            if not target or "@" not in target:
+                st.error("Valid email দাও।")
+            elif is_admin_user(target):
+                st.warning("Admin email ব্লক করা যাবে না।")
+            else:
+                set_user_blocked(target, True, reason="Direct blocked by admin")
+                st.session_state["status_toast"] = ("info", f"Blocked {target}")
+                st.rerun()
+
+    active_blocked = sorted(
+        [e for e, v in blocked_map.items() if isinstance(v, dict) and v.get("blocked")]
+    )
+    if active_blocked:
+        with st.expander(f"🔒 Blocked Emails ({len(active_blocked)})", expanded=True):
+            for b_idx, b_email in enumerate(active_blocked):
+                bc1, bc2 = st.columns([0.72, 0.28], vertical_alignment="center")
+                with bc1:
+                    reason = blocked_map[b_email].get("reason") or "Blocked by admin"
+                    st.markdown(f"`{b_email}`")
+                    st.caption(f"{reason} • {blocked_map[b_email].get('updated_at', '')}")
+                with bc2:
+                    if st.button("Unblock", key=f"quick_unblock_{b_idx}_{b_email}", use_container_width=True):
+                        set_user_blocked(b_email, False)
+                        st.session_state["status_toast"] = ("info", f"Unblocked {b_email}")
+                        st.rerun()
+
     if logs:
         csv_buf = io.StringIO()
         writer = csv.DictWriter(csv_buf, fieldnames=["full_name", "email", "logged_in_at", "user_key"])
@@ -872,7 +909,7 @@ def render_admin_stats(current_user_email: str) -> None:
             use_container_width=True,
         )
 
-    st.markdown("#### 👥 User Controls")
+    st.markdown("#### 👥 User Controls (Email & Plan)")
     search_query = st.text_input("Search user by email or name", placeholder="", key="admin_user_search")
     filter_mode = st.selectbox("Filter", ["All", "PRO", "FREE", "Blocked"], key="admin_user_filter")
 
@@ -906,7 +943,8 @@ def render_admin_stats(current_user_email: str) -> None:
         with st.container(border=True):
             status_tag = "🚫 Blocked" if is_blocked else ("👑 PRO" if is_pro else "FREE")
             st.markdown(f"**{info['full_name']}** • `{status_tag}`")
-            st.caption(f"{email} • Logins: {info['logins']} • Last: {info['last_login']}")
+            st.markdown(f"📧 `{email}`")
+            st.caption(f"Logins: {info['logins']} • Last login: {info['last_login']}")
 
             r1, r2, r3 = st.columns([0.34, 0.36, 0.30], vertical_alignment="center")
             with r1:
@@ -943,6 +981,11 @@ def render_admin_stats(current_user_email: str) -> None:
                     cancel_pro_subscription(email)
                     st.session_state["status_toast"] = ("info", f"PRO cancelled for {email}")
                     st.rerun()
+
+    if logs:
+        with st.expander(f"🕒 Recent Login Emails ({min(len(logs), 30)})", expanded=False):
+            for item in reversed(logs[-30:]):
+                st.caption(f"📧 {item.get('email')} • {item.get('full_name', '')} — {item.get('logged_in_at', '')}")
 
 
 def logout_user() -> None:
