@@ -34,6 +34,8 @@ CARD_PLAN_DURATIONS = {
     "1 Year": 365,
 }
 
+CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
+
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 1200
 FREE_CODE_MAX_OUTPUT_TOKENS = 800
@@ -60,6 +62,7 @@ st.markdown(
     .block-container {
         padding-top: 3.4rem !important;
         padding-bottom: 8.6rem !important;
+        max-width: 980px !important;
     }
 
     .page-mode .block-container {
@@ -80,6 +83,23 @@ st.markdown(
     .checkout-page input,
     .checkout-page [data-baseweb="select"] > div {
         font-weight: 700 !important;
+    }
+
+    .card-logo-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 0.35rem 0 0.85rem 0;
+    }
+    .card-logo-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        font-weight: 700;
+        font-size: 0.88rem;
     }
 
     .hide-pill .st-key-pill_wrap {
@@ -118,54 +138,51 @@ st.markdown(
         box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
 
+    /* Apply Promo Code glows red ONLY when enabled */
     .st-key-apply_promo_btn button:not(:disabled) {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+        background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
         color: #ffffff !important;
         border: none !important;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
+        box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45) !important;
+    }
+    .st-key-apply_promo_btn button:disabled {
+        opacity: 0.45 !important;
+        box-shadow: none !important;
     }
 
+    /* Remove chat avatars and boxes so text flows in long lines */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
     }
 
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
-        flex-direction: row-reverse;
-        text-align: right;
+    [data-testid="stChatMessage"] {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0.35rem 0 !important;
         gap: 0 !important;
     }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-        background: linear-gradient(135deg, #1d4ed8, #2563eb);
-        color: #ffffff;
-        border-radius: 18px 18px 4px 18px;
-        padding: 11px 15px;
-        max-width: 85%;
-        margin-left: auto;
-        box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    [data-testid="stChatMessageContent"] {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
     }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
-        flex-direction: row;
-        text-align: left;
-        gap: 0 !important;
-    }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-        background-color: rgba(128, 128, 128, 0.14);
-        border-radius: 18px 18px 18px 4px;
-        padding: 12px 16px;
-        max-width: 88%;
-        margin-right: auto;
-        border: 1px solid rgba(128, 128, 128, 0.22);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p {
+        font-weight: 600;
     }
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
     [data-testid="stChatMessageContent"] ul,
     [data-testid="stChatMessageContent"] ol {
-        margin-bottom: 0.4rem;
+        margin-bottom: 0.45rem;
         text-align: left;
         word-wrap: break-word;
-        line-height: 1.55;
+        line-height: 1.6;
     }
 
     .pro-name-row {
@@ -273,6 +290,47 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+def get_card_logo_svg(card_type: str) -> str:
+    if card_type == "Visa":
+        return (
+            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
+            '<rect width="36" height="22" rx="4" fill="#1a1f71"/>'
+            '<text x="18" y="15" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="sans-serif">VISA</text>'
+            "</svg>"
+        )
+    if card_type == "Mastercard":
+        return (
+            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
+            '<rect width="36" height="22" rx="4" fill="#111827"/>'
+            '<circle cx="14" cy="11" r="6" fill="#eb001b"/>'
+            '<circle cx="22" cy="11" r="6" fill="#f79e1b" fill-opacity="0.88"/>'
+            "</svg>"
+        )
+    if card_type == "Credit Card":
+        return (
+            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
+            '<rect width="36" height="22" rx="4" fill="#0f766e"/>'
+            '<rect x="4" y="6" width="28" height="3" fill="#99f6e4"/>'
+            '<rect x="6" y="13" width="10" height="3" rx="1" fill="#ffffff"/>'
+            "</svg>"
+        )
+    return (
+        '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
+        '<rect width="36" height="22" rx="4" fill="#1d4ed8"/>'
+        '<rect x="4" y="6" width="28" height="3" fill="#bfdbfe"/>'
+        '<rect x="6" y="13" width="12" height="3" rx="1" fill="#ffffff"/>'
+        "</svg>"
+    )
+
+
+def render_card_logos_strip() -> str:
+    items = "".join(
+        f'<span class="card-logo-pill">{get_card_logo_svg(ct)}<span>{ct}</span></span>'
+        for ct in CARD_OPTIONS
+    )
+    return f'<div class="card-logo-strip">{items}</div>'
 
 
 def apply_theme_css(theme_mode: str) -> None:
@@ -924,9 +982,14 @@ def render_checkout_page():
 
     st.markdown("### 💳 Purchase Premium")
     st.caption("Select duration and card details")
+    st.markdown(render_card_logos_strip(), unsafe_allow_html=True)
 
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
-    card_type = st.selectbox("Card Type", ["Visa", "Mastercard", "Credit Card", "Debit Card"])
+    card_type = st.selectbox("Card Type", CARD_OPTIONS)
+    st.markdown(
+        f'<div class="card-logo-pill" style="margin-bottom:0.6rem;">{get_card_logo_svg(card_type)}<span>Selected: {card_type}</span></div>',
+        unsafe_allow_html=True,
+    )
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
     card_number = st.text_input("Card Number", placeholder="", max_chars=23)
 
@@ -1063,19 +1126,19 @@ def open_menu_dialog():
         st.session_state["active_page"] = "settings"
         st.rerun()
 
-    if st.button("Logout", use_container_width=True):
+    if st.button("🚪 Logout", use_container_width=True):
         logout_user()
 
     st.divider()
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    if st.button("New Chat", use_container_width=True):
+    if st.button("🆕 New Chat", use_container_width=True):
         st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    if st.button("Delete Current Chat", use_container_width=True):
+    if st.button("🗑️ Delete Current Chat", use_container_width=True):
         del cur_chats[cur_active]
         save_all_chats(user_id, cur_chats)
         st.session_state[active_key] = next(iter(cur_chats)) if cur_chats else create_new_chat(user_id, cur_chats)
@@ -1083,7 +1146,7 @@ def open_menu_dialog():
         st.rerun()
 
     if not st.session_state.get("confirm_clear_all_history"):
-        if st.button("Clear All History", use_container_width=True):
+        if st.button("🧹 Clear All History", use_container_width=True):
             st.session_state["confirm_clear_all_history"] = True
             st.rerun()
     else:
