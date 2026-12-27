@@ -15,11 +15,15 @@ from header import render_logo
 
 AI_NAME = "Thara AI"
 CREATOR_NAME = "NTX"
+CREATOR_FULL_NAME = "MASUM (NTX)"
+
 HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
 USAGE_DIR = "user_usage"
 
-PROMO_CODE = "NTX-khathyani"
+PROMO_CODE_BLACK = "NTX-khathyani"
+PROMO_CODE_BLUE = "MAHAMAYA"
+
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 800
 FREE_CODE_MAX_OUTPUT_TOKENS = 500
@@ -103,7 +107,7 @@ st.markdown(
         word-wrap: break-word;
     }
 
-    /* Facebook-style black verified badge next to PRO user's name */
+    /* Verified badge next to PRO user's name */
     .pro-name-row {
         display: inline-flex;
         align-items: center;
@@ -113,7 +117,7 @@ st.markdown(
         margin: 0.15rem 0 0.15rem 0;
         word-break: break-word;
     }
-    .fb-black-badge {
+    .verified-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -121,13 +125,13 @@ st.markdown(
         height: 20px;
         flex: 0 0 20px;
     }
-    .fb-black-badge svg {
+    .verified-badge svg {
         width: 20px;
         height: 20px;
         display: block;
     }
 
-    /* Compact Cancel Premium button on the right corner of verified badge */
+    /* Compact Cancel Premium button */
     .st-key-cancel_pro_btn button {
         border-radius: 999px !important;
         padding: 0.15rem 0.65rem !important;
@@ -228,20 +232,28 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-FB_BLACK_VERIFIED_SVG = (
-    '<span class="fb-black-badge" title="Verified PRO">'
-    '<svg viewBox="0 0 24 24" aria-hidden="true">'
-    '<path fill="#0b0d10" d="M22.25 12c0-1.43-.79-2.67-1.94-3.33.31-1.29.02-2.7-.89-3.61-.91-.91-2.32-1.2-3.61-.89C15.15 3.04 13.91 2.25 12.48 2.25h-.96c-1.43 0-2.67.79-3.33 1.94-1.29-.31-2.7-.02-3.61.89-.91.91-1.2 2.32-.89 3.61C2.54 9.35 1.75 10.59 1.75 12.02v.96c0 1.43.79 2.67 1.94 3.33-.31 1.29-.02 2.7.89 3.61.91.91 2.32 1.2 3.61.89.66 1.15 1.9 1.94 3.33 1.94h.96c1.43 0 2.67-.79 3.33-1.94 1.29.31 2.7.02 3.61-.89.91-.91 1.2-2.32.89-3.61 1.15-.66 1.94-1.9 1.94-3.33v-.96z"/>'
-    '<path fill="#ffffff" d="M10.45 16.45l-3.25-3.25 1.45-1.45 1.8 1.8 4.8-4.8 1.45 1.45-6.25 6.25z"/>'
-    "</svg>"
-    "</span>"
-)
+
+def get_badge_svg(badge_color: str) -> str:
+    color_map = {
+        "black": ("#0b0d10", "Verified PRO"),
+        "blue": ("#1877f2", "Verified PRO (Blue)"),
+        "gold": ("#d4af37", "Verified PRO (Gold)"),
+    }
+    fill_color, title_text = color_map.get(badge_color, ("#0b0d10", "Verified PRO"))
+    return (
+        f'<span class="verified-badge" title="{title_text}">'
+        '<svg viewBox="0 0 24 24" aria-hidden="true">'
+        f'<path fill="{fill_color}" d="M22.25 12c0-1.43-.79-2.67-1.94-3.33.31-1.29.02-2.7-.89-3.61-.91-.91-2.32-1.2-3.61-.89C15.15 3.04 13.91 2.25 12.48 2.25h-.96c-1.43 0-2.67.79-3.33 1.94-1.29-.31-2.7-.02-3.61.89-.91.91-1.2 2.32-.89 3.61C2.54 9.35 1.75 10.59 1.75 12.02v.96c0 1.43.79 2.67 1.94 3.33-.31 1.29-.02 2.7.89 3.61.91.91 2.32 1.2 3.61.89.66 1.15 1.9 1.94 3.33 1.94h.96c1.43 0 2.67-.79 3.33-1.94 1.29.31 2.7.02 3.61-.89.91-.91 1.2-2.32.89-3.61 1.15-.66 1.94-1.9 1.94-3.33v-.96z"/>'
+        '<path fill="#ffffff" d="M10.45 16.45l-3.25-3.25 1.45-1.45 1.8 1.8 4.8-4.8 1.45 1.45-6.25 6.25z"/>'
+        "</svg>"
+        "</span>"
+    )
 
 
-def render_name_with_badge(full_name: str, is_pro: bool) -> str:
+def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "black") -> str:
     safe_name = (full_name or "User").strip()
     if is_pro:
-        return f'<div class="pro-name-row"><span>{safe_name}</span>{FB_BLACK_VERIFIED_SVG}</div>'
+        return f'<div class="pro-name-row"><span>{safe_name}</span>{get_badge_svg(badge_color)}</div>'
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
@@ -266,10 +278,10 @@ def get_subscriptions_file() -> str:
     return os.path.join(USAGE_DIR, "subscriptions.json")
 
 
-def get_user_plan(email: str) -> str:
+def get_user_subscription(email: str) -> dict:
     normalized = (email or "").strip().lower()
     if not normalized:
-        return "free"
+        return {"plan": "free", "badge": "black"}
     path = get_subscriptions_file()
     if os.path.exists(path):
         try:
@@ -277,13 +289,22 @@ def get_user_plan(email: str) -> str:
                 subs = json.load(f)
             entry = subs.get(normalized)
             if isinstance(entry, dict) and entry.get("plan") == "pro":
-                return "pro"
+                badge = entry.get("badge")
+                if not badge:
+                    source = str(entry.get("promo_code") or entry.get("source") or "")
+                    if source.startswith("CARD-"):
+                        badge = "gold"
+                    elif source == PROMO_CODE_BLUE:
+                        badge = "blue"
+                    else:
+                        badge = "black"
+                return {"plan": "pro", "badge": badge}
         except Exception:
             pass
-    return "free"
+    return {"plan": "free", "badge": "black"}
 
 
-def activate_promo_pro(email: str, code_used: str) -> None:
+def activate_pro_subscription(email: str, source: str, badge_color: str) -> None:
     normalized = (email or "").strip().lower()
     path = get_subscriptions_file()
     subs = {}
@@ -297,7 +318,8 @@ def activate_promo_pro(email: str, code_used: str) -> None:
             subs = {}
     subs[normalized] = {
         "plan": "pro",
-        "promo_code": code_used,
+        "badge": badge_color,
+        "source": source,
         "activated_at": datetime.now().isoformat(),
     }
     with open(path, "w", encoding="utf-8") as f:
@@ -322,6 +344,30 @@ def cancel_pro_subscription(email: str) -> None:
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(subs, f, ensure_ascii=False, indent=2)
+
+
+def is_valid_card_number(card_num: str) -> bool:
+    digits = re.sub(r"\D", "", card_num or "")
+    if len(digits) < 13 or len(digits) > 19:
+        return False
+    total = 0
+    for i, d in enumerate(digits[::-1]):
+        n = int(d)
+        if i % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def is_valid_expiry(expiry: str) -> bool:
+    match = re.match(r"^(0[1-9]|1[0-2])/(\d{2})$", (expiry or "").strip())
+    if not match:
+        return False
+    month, year = int(match.group(1)), 2000 + int(match.group(2))
+    now = datetime.now()
+    return (year > now.year) or (year == now.year and month >= now.month)
 
 
 def get_daily_usage(user_id: str) -> int:
@@ -476,6 +522,7 @@ def logout_user() -> None:
     st.session_state.pop("pending_attachment", None)
     st.session_state.pop("pending_voice", None)
     st.session_state.pop("show_premium_dialog", None)
+    st.session_state.pop("show_card_checkout", None)
     st.session_state.pop("status_toast", None)
     st.query_params.clear()
     st.rerun()
@@ -507,7 +554,7 @@ def send_turn(
         if used >= FREE_DAILY_MSG_LIMIT:
             st.warning(
                 f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached. "
-                "Open Menu (⋮) → Try Premium to enter promo code."
+                "Open Menu (⋮) → Try Premium to purchase or enter a promo code."
             )
             return
 
@@ -649,7 +696,10 @@ google_user = st.session_state["google_user"]
 user_email = google_user["email"]
 user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
-user_plan = get_user_plan(user_email)
+
+sub_info = get_user_subscription(user_email)
+user_plan = sub_info["plan"]
+user_badge = sub_info["badge"]
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -692,8 +742,8 @@ system_instruction = (
     f"Even if the user asks in Bengali or any other language (e.g. 'তোমার নাম কি'), "
     f"never translate or transliterate '{AI_NAME}' into Bengali or any other script. "
     f"2. Your creator/developer/builder is always written strictly in English as '{CREATOR_NAME}'. "
-    f"Even if the user asks in Bengali or any other language (e.g. 'তোমাকে কে নির্মাণ করেছে' or 'তোমার নির্মাতা কে'), "
-    f"never translate or transliterate '{CREATOR_NAME}' into Bengali or any other script. "
+    f"If anyone asks detailed information about your creator or developer, clearly state that your creator's full name is '{CREATOR_FULL_NAME}'. "
+    f"Never translate or transliterate '{CREATOR_NAME}' or '{CREATOR_FULL_NAME}' into Bengali or any other script. "
     f"3. For all other conversational text, reply in the exact same language as the user's latest message "
     f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
     f"4. Plan tier is '{user_plan.upper()}'. "
@@ -708,26 +758,80 @@ def open_try_premium_dialog():
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
         with col_info:
-            st.markdown(render_name_with_badge(user_full_name, True), unsafe_allow_html=True)
+            st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
             st.caption(user_email)
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
                 st.session_state["show_premium_dialog"] = False
+                st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success("Premium is active: Unlimited chats & long code enabled.")
+        st.success(f"Premium is active ({user_badge.upper()} badge): Unlimited chats & long code enabled.")
         return
 
+    # Card Payment Interface (Golden Verified Badge)
+    if st.session_state.get("show_card_checkout"):
+        st.markdown("### 💳 Thara AI PRO — Card Checkout")
+        st.caption("Unlimited chats • 8,192 tokens long code • Golden Verified Badge")
+        st.divider()
+
+        card_type = st.selectbox(
+            "Select Card Type",
+            ["Visa", "Mastercard", "Credit Card", "Debit Card"],
+        )
+        card_holder = st.text_input("Cardholder Name", placeholder="e.g. MASUM NTX")
+        card_number = st.text_input("Card Number", placeholder="4242 4242 4242 4242", max_chars=23)
+
+        c_exp, c_cvv = st.columns(2)
+        with c_exp:
+            expiry = st.text_input("Expiry Date (MM/YY)", placeholder="12/28", max_chars=5)
+        with c_cvv:
+            cvv = st.text_input("CVV / CVC", placeholder="123", type="password", max_chars=4)
+
+        st.caption("ℹ️ *Demo checkout: Card number is validated with Luhn check; no card data is stored or charged.*")
+
+        c_pay, c_back = st.columns(2)
+        with c_pay:
+            if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
+                clean_cvv = re.sub(r"\D", "", cvv or "")
+                if not card_holder.strip():
+                    st.error("Please enter the cardholder name.")
+                elif not is_valid_card_number(card_number):
+                    st.error("Invalid card number. Please enter a valid card number.")
+                elif not is_valid_expiry(expiry):
+                    st.error("Invalid expiry date. Use MM/YY format (future date).")
+                elif len(clean_cvv) not in (3, 4):
+                    st.error("Invalid CVV. Enter 3 or 4 digits.")
+                else:
+                    activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold")
+                    st.session_state["show_card_checkout"] = False
+                    st.session_state["show_premium_dialog"] = False
+                    st.session_state["status_toast"] = ("success", "Successfully purchased premium")
+                    st.rerun()
+        with c_back:
+            if st.button("Back", use_container_width=True):
+                st.session_state["show_card_checkout"] = False
+                st.rerun()
+        return
+
+    # Main Try Premium View
     if st.button("Purchase Premium", use_container_width=True):
-        pass
+        st.session_state["show_card_checkout"] = True
+        st.rerun()
 
     st.divider()
     st.markdown("**Promo Code**")
     promo_input = st.text_input("Enter promo code", placeholder="Enter promo code", key="promo_code_input")
     if st.button("Apply Promo Code", type="primary", use_container_width=True):
-        if promo_input.strip() == PROMO_CODE:
-            activate_promo_pro(user_email, PROMO_CODE)
+        code = promo_input.strip()
+        if code == PROMO_CODE_BLACK:
+            activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black")
+            st.session_state["show_premium_dialog"] = False
+            st.session_state["status_toast"] = ("success", "Successfully purchased premium")
+            st.rerun()
+        elif code == PROMO_CODE_BLUE:
+            activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue")
             st.session_state["show_premium_dialog"] = False
             st.session_state["status_toast"] = ("success", "Successfully purchased premium")
             st.rerun()
@@ -740,15 +844,16 @@ def open_menu_dialog():
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
         with col_info:
-            st.markdown(render_name_with_badge(user_full_name, True), unsafe_allow_html=True)
+            st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
             st.caption(user_email)
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
                 st.session_state["show_premium_dialog"] = False
+                st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.caption("Plan: **PRO (Unlimited chats & long code)**")
+        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)**")
     else:
         used_today = get_daily_usage(user_id)
         st.markdown(render_name_with_badge(user_full_name, False), unsafe_allow_html=True)
