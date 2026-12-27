@@ -61,7 +61,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.4rem !important;
-        padding-bottom: 8.6rem !important;
+        padding-bottom: 9.2rem !important;
         max-width: 980px !important;
     }
 
@@ -75,6 +75,31 @@ st.markdown(
     .page-mode [data-testid="stAlert"] {
         padding: 0.55rem 0.8rem !important;
         margin-bottom: 0.55rem !important;
+    }
+
+    /* Login card & Google button styling */
+    .login-subtitle {
+        font-size: 1rem;
+        font-weight: 600;
+        opacity: 0.88;
+        margin: 0.35rem 0 0.9rem 0;
+    }
+    .st-key-google_login_btn a,
+    .st-key-google_login_btn button {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-radius: 14px !important;
+        padding: 0.72rem 1.2rem !important;
+        font-size: 1.02rem !important;
+        font-weight: 700 !important;
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35) !important;
+        transition: transform 0.15s ease, box-shadow 0.2s ease !important;
+    }
+    .st-key-google_login_btn a:hover,
+    .st-key-google_login_btn button:hover {
+        transform: translateY(-1px) !important;
+        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.45) !important;
     }
 
     /* Bold inputs, labels, and selectboxes inside Checkout page */
@@ -121,6 +146,22 @@ st.markdown(
         transition: all 0.2s ease !important;
     }
 
+    /* Stylish menu dialog buttons */
+    [data-testid="stDialog"] button {
+        border-radius: 12px !important;
+        font-weight: 700 !important;
+        transition: all 0.16s ease !important;
+    }
+    [data-testid="stDialog"] button:not([kind="primary"]) {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.10), rgba(99, 102, 241, 0.12)) !important;
+        border: 1px solid rgba(99, 102, 241, 0.28) !important;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08) !important;
+    }
+    [data-testid="stDialog"] button:not([kind="primary"]):hover {
+        transform: translateY(-1px) !important;
+        border-color: rgba(37, 99, 235, 0.55) !important;
+    }
+
     .st-key-back_to_chat_btn button {
         border-radius: 12px !important;
         font-weight: 800 !important;
@@ -144,7 +185,7 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* Messenger-style left/right alignment WITHOUT boxes */
+    /* Messenger alignment: User in subtle frosted box (same text size), AI boxless */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
@@ -163,19 +204,22 @@ st.markdown(
         justify-content: flex-end !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
+        background: rgba(148, 163, 184, 0.16) !important;
+        backdrop-filter: blur(8px) !important;
+        border: 1px solid rgba(148, 163, 184, 0.25) !important;
+        border-radius: 16px 16px 4px 16px !important;
+        padding: 0.65rem 1rem !important;
         margin-left: auto !important;
         margin-right: 0 !important;
-        max-width: 80% !important;
-        width: auto !important;
+        max-width: 85% !important;
+        width: fit-content !important;
         text-align: right !important;
+        font-size: 1rem !important;
         font-weight: 600 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p {
         text-align: right !important;
+        font-size: 1rem !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
@@ -188,9 +232,10 @@ st.markdown(
         padding: 0 !important;
         margin-right: auto !important;
         margin-left: 0 !important;
-        max-width: 90% !important;
+        max-width: 92% !important;
         width: auto !important;
         text-align: left !important;
+        font-size: 1rem !important;
     }
 
     [data-testid="stChatMessageContent"] p,
@@ -199,10 +244,21 @@ st.markdown(
     [data-testid="stChatMessageContent"] ol {
         margin-bottom: 0.45rem;
         word-wrap: break-word;
-        line-height: 1.6;
+        line-height: 1.62;
+    }
+
+    .ai-disclaimer {
+        font-size: 0.78rem;
+        color: #6b7280;
+        margin-top: 0.25rem;
+        margin-bottom: 0.2rem;
+        text-align: left;
     }
 
     @media (max-width: 600px) {
+        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+            max-width: 90% !important;
+        }
         [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
             max-width: 96% !important;
         }
@@ -356,6 +412,10 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
+            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+                background: rgba(255, 255, 255, 0.08) !important;
+                border-color: rgba(255, 255, 255, 0.14) !important;
+            }
             </style>
             """,
             unsafe_allow_html=True,
@@ -935,10 +995,11 @@ if auth_code and "google_user" not in st.session_state:
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
-    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
+    st.markdown('<div class="login-subtitle">Login or sign up to keep your data private and safe.</div>', unsafe_allow_html=True)
     st.divider()
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
-    st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
+    with st.container(key="google_login_btn"):
+        st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
     st.stop()
 
 google_user = st.session_state["google_user"]
@@ -1142,7 +1203,7 @@ def open_menu_dialog():
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    if st.button("🆕 New Chat", use_container_width=True):
+    if st.button("➕ New Chat", use_container_width=True):
         st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
@@ -1207,23 +1268,15 @@ def open_attach_dialog():
                 st.rerun()
 
 
-@st.dialog("Record & Send Voice")
+@st.dialog("Voice Input")
 def open_voice_dialog():
-    audio = st.audio_input("Tap to record")
-    note = st.text_input("Add text note (optional)", placeholder="")
-    if audio is not None:
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("Send Voice", type="primary", use_container_width=True):
-                if enqueue_user_turn(
-                    user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, note,
-                    voice={"mime": audio.type or "audio/wav", "bytes": audio.getvalue()},
-                ):
-                    st.rerun()
-        with c2:
-            if st.button("Attach Only", use_container_width=True):
-                st.session_state["pending_voice"] = {"mime": audio.type or "audio/wav", "bytes": audio.getvalue()}
-                st.rerun()
+    audio = st.audio_input("Record voice")
+    if audio is not None and st.button("Send", type="primary", use_container_width=True):
+        if enqueue_user_turn(
+            user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, "",
+            voice={"mime": audio.type or "audio/wav", "bytes": audio.getvalue()},
+        ):
+            st.rerun()
 
 
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
@@ -1268,6 +1321,8 @@ for msg in messages:
             st.audio(msg["audio_path"])
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
+        if msg["role"] == "assistant":
+            st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
 
 pending_turn = st.session_state.get("pending_turn")
 if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
@@ -1290,6 +1345,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             st.markdown(note)
             if out_img:
                 st.image(out_img, use_container_width=True)
+            st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
             assistant_msg = {"role": "assistant", "content": note}
             if out_img:
                 assistant_msg["image_path"] = out_img
@@ -1317,6 +1373,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                     allow_continuation=(user_plan == "pro" and is_long_code_request(clean_text)),
                 )
             )
+            st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
             reply_text = (final_text or "").strip() if isinstance(final_text, str) else ""
             messages.append({"role": "assistant", "content": reply_text or "No response received."})
 
