@@ -19,7 +19,8 @@ AI_NAME = "Thara AI"
 CREATOR_NAME = "MASUM (NTX)"
 CREATOR_FULL_NAME = "MASUM (NTX)"
 
-DEFAULT_ADMIN_EMAILS = {"khathyani@gmail.com"}
+ADMIN_SUPPORT_EMAIL = "khathyani@gmail.com"
+DEFAULT_ADMIN_EMAILS = {ADMIN_SUPPORT_EMAIL}
 
 HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
@@ -534,6 +535,61 @@ def set_user_blocked(email: str, blocked: bool, reason: str = "Blocked by admin"
         pass
 
 
+def get_bug_reports_file() -> str:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    return os.path.join(USAGE_DIR, "bug_reports.json")
+
+
+def load_bug_reports() -> list[dict]:
+    path = get_bug_reports_file()
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_bug_report(reporter_email: str, reporter_name: str, area: str, details: str) -> dict:
+    reports = load_bug_reports()
+    entry = {
+        "id": str(uuid.uuid4())[:8],
+        "email": (reporter_email or "").strip().lower(),
+        "full_name": (reporter_name or "").strip(),
+        "area": area,
+        "details": details.strip(),
+        "status": "Open",
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    reports.append(entry)
+    try:
+        with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
+            json.dump(reports, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return entry
+
+
+def set_bug_report_status(report_id: str, status: str) -> None:
+    reports = load_bug_reports()
+    for item in reports:
+        if item.get("id") == report_id:
+            item["status"] = status
+            item["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
+            json.dump(reports, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def build_mailto_link(subject: str, body: str) -> str:
+    params = urlencode({"subject": subject, "body": body})
+    return f"mailto:{ADMIN_SUPPORT_EMAIL}?{params}"
+
+
 def get_subscriptions_file() -> str:
     os.makedirs(USAGE_DIR, exist_ok=True)
     return os.path.join(USAGE_DIR, "subscriptions.json")
@@ -811,6 +867,7 @@ def render_admin_stats(current_user_email: str) -> None:
     logs = load_login_logs()
     subs = load_subscriptions()
     blocked_map = load_blocked_users()
+    reports = load_bug_reports()
 
     user_stats: dict[str, dict] = {}
     for row in logs:
@@ -915,77 +972,94 @@ def render_admin_stats(current_user_email: str) -> None:
 
     if not user_stats:
         st.caption("No users recorded yet.")
-        return
+    else:
+        filtered_users = []
+        q = (search_query or "").strip().lower()
+        for email, info in sorted(user_stats.items(), key=lambda x: x[1]["last_login"], reverse=True):
+            sub = get_user_subscription(email)
+            is_pro = sub["plan"] == "pro"
+            is_blocked = is_user_blocked(email)
 
-    filtered_users = []
-    q = (search_query or "").strip().lower()
-    for email, info in sorted(user_stats.items(), key=lambda x: x[1]["last_login"], reverse=True):
-        sub = get_user_subscription(email)
-        is_pro = sub["plan"] == "pro"
-        is_blocked = is_user_blocked(email)
+            if q and q not in email.lower() and q not in str(info["full_name"]).lower():
+                continue
+            if filter_mode == "PRO" and not is_pro:
+                continue
+            if filter_mode == "FREE" and is_pro:
+                continue
+            if filter_mode == "Blocked" and not is_blocked:
+                continue
+            filtered_users.append((email, info, is_pro, is_blocked))
 
-        if q and q not in email.lower() and q not in str(info["full_name"]).lower():
-            continue
-        if filter_mode == "PRO" and not is_pro:
-            continue
-        if filter_mode == "FREE" and is_pro:
-            continue
-        if filter_mode == "Blocked" and not is_blocked:
-            continue
-        filtered_users.append((email, info, is_pro, is_blocked))
+        if not filtered_users:
+            st.caption("No matching users.")
+        else:
+            for idx, (email, info, is_pro, is_blocked) in enumerate(filtered_users):
+                is_self_admin = is_admin_user(email)
+                with st.container(border=True):
+                    status_tag = "🚫 Blocked" if is_blocked else ("👑 PRO" if is_pro else "FREE")
+                    st.markdown(f"**{info['full_name']}** • `{status_tag}`")
+                    st.markdown(f"📧 `{email}`")
+                    st.caption(f"Logins: {info['logins']} • Last login: {info['last_login']}")
 
-    if not filtered_users:
-        st.caption("No matching users.")
-        return
+                    r1, r2, r3 = st.columns([0.34, 0.36, 0.30], vertical_alignment="center")
+                    with r1:
+                        if is_self_admin:
+                            st.caption("Admin")
+                        elif is_blocked:
+                            if st.button("Unblock", key=f"admin_unblock_{idx}_{email}", use_container_width=True):
+                                set_user_blocked(email, False)
+                                st.session_state["status_toast"] = ("info", f"Unblocked {email}")
+                                st.rerun()
+                        else:
+                            if st.button("Block", key=f"admin_block_{idx}_{email}", use_container_width=True):
+                                set_user_blocked(email, True)
+                                st.session_state["status_toast"] = ("info", f"Blocked {email}")
+                                st.rerun()
 
-    for idx, (email, info, is_pro, is_blocked) in enumerate(filtered_users):
-        is_self_admin = is_admin_user(email)
-        with st.container(border=True):
-            status_tag = "🚫 Blocked" if is_blocked else ("👑 PRO" if is_pro else "FREE")
-            st.markdown(f"**{info['full_name']}** • `{status_tag}`")
-            st.markdown(f"📧 `{email}`")
-            st.caption(f"Logins: {info['logins']} • Last login: {info['last_login']}")
+                    with r2:
+                        chosen_duration = st.selectbox(
+                            "Duration",
+                            list(ADMIN_PRO_PRESETS.keys()),
+                            key=f"admin_pro_dur_{idx}_{email}",
+                            label_visibility="collapsed",
+                        )
 
-            r1, r2, r3 = st.columns([0.34, 0.36, 0.30], vertical_alignment="center")
-            with r1:
-                if is_self_admin:
-                    st.caption("Admin")
-                elif is_blocked:
-                    if st.button("Unblock", key=f"admin_unblock_{idx}_{email}", use_container_width=True):
-                        set_user_blocked(email, False)
-                        st.session_state["status_toast"] = ("info", f"Unblocked {email}")
-                        st.rerun()
-                else:
-                    if st.button("Block", key=f"admin_block_{idx}_{email}", use_container_width=True):
-                        set_user_blocked(email, True)
-                        st.session_state["status_toast"] = ("info", f"Blocked {email}")
-                        st.rerun()
+                    with r3:
+                        if st.button("Give PRO", key=f"admin_give_pro_{idx}_{email}", type="primary", use_container_width=True):
+                            days, badge = ADMIN_PRO_PRESETS[chosen_duration]
+                            activate_pro_subscription(email, "ADMIN-GRANT", badge, days, chosen_duration)
+                            st.session_state["status_toast"] = ("success", f"Gave {chosen_duration} PRO to {email}")
+                            st.rerun()
 
-            with r2:
-                chosen_duration = st.selectbox(
-                    "Duration",
-                    list(ADMIN_PRO_PRESETS.keys()),
-                    key=f"admin_pro_dur_{idx}_{email}",
-                    label_visibility="collapsed",
-                )
-
-            with r3:
-                if st.button("Give PRO", key=f"admin_give_pro_{idx}_{email}", type="primary", use_container_width=True):
-                    days, badge = ADMIN_PRO_PRESETS[chosen_duration]
-                    activate_pro_subscription(email, "ADMIN-GRANT", badge, days, chosen_duration)
-                    st.session_state["status_toast"] = ("success", f"Gave {chosen_duration} PRO to {email}")
-                    st.rerun()
-
-            if is_pro:
-                if st.button("Cancel PRO", key=f"admin_cancel_pro_{idx}_{email}", use_container_width=True):
-                    cancel_pro_subscription(email)
-                    st.session_state["status_toast"] = ("info", f"PRO cancelled for {email}")
-                    st.rerun()
+                    if is_pro:
+                        if st.button("Cancel PRO", key=f"admin_cancel_pro_{idx}_{email}", use_container_width=True):
+                            cancel_pro_subscription(email)
+                            st.session_state["status_toast"] = ("info", f"PRO cancelled for {email}")
+                            st.rerun()
 
     if logs:
         with st.expander(f"🕒 Recent Login Emails ({min(len(logs), 30)})", expanded=False):
             for item in reversed(logs[-30:]):
                 st.caption(f"📧 {item.get('email')} • {item.get('full_name', '')} — {item.get('logged_in_at', '')}")
+
+    open_reports = [r for r in reports if r.get("status") != "Resolved"]
+    with st.expander(f"🐞 Bug Reports ({len(open_reports)} open / {len(reports)} total)", expanded=bool(open_reports)):
+        if not reports:
+            st.caption("No bug reports yet.")
+        else:
+            for r_idx, rep in enumerate(reversed(reports[-30:])):
+                rep_id = rep.get("id", "")
+                st.markdown(f"**[{rep.get('status', 'Open')}] {rep.get('area', 'Other')}** • `{rep.get('email', '')}`")
+                st.write(rep.get("details", ""))
+                rc1, rc2 = st.columns([0.72, 0.28], vertical_alignment="center")
+                with rc1:
+                    st.caption(f"ID: {rep_id} • {rep.get('created_at', '')}")
+                with rc2:
+                    if rep.get("status") != "Resolved":
+                        if st.button("Resolve", key=f"resolve_bug_{r_idx}_{rep_id}", use_container_width=True):
+                            set_bug_report_status(rep_id, "Resolved")
+                            st.session_state["status_toast"] = ("info", f"Resolved {rep_id}")
+                            st.rerun()
 
 
 def logout_user() -> None:
@@ -993,7 +1067,7 @@ def logout_user() -> None:
         del st.session_state[k]
     for k in [
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
-        "pending_turn", "confirm_clear_all_history", "active_page", "status_toast",
+        "pending_turn", "confirm_clear_all_history", "active_page", "status_toast", "open_bug_dialog",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1473,6 +1547,10 @@ def open_menu_dialog():
         st.session_state["active_page"] = "settings"
         st.rerun()
 
+    if st.button("🐞 Report Bug / Email Admin", use_container_width=True):
+        st.session_state["open_bug_dialog"] = True
+        st.rerun()
+
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
 
@@ -1556,9 +1634,57 @@ def open_voice_dialog():
             st.rerun()
 
 
+@st.dialog("🐞 Report Bug to Admin")
+def open_bug_report_dialog():
+    st.caption(f"Admin Email: `{ADMIN_SUPPORT_EMAIL}`")
+    area = st.selectbox(
+        "কোথায় ত্রুটি হয়েছে?",
+        [
+            "Chat / AI Reply",
+            "Image Generate / Edit",
+            "Voice / File Upload",
+            "Login / Account",
+            "Premium / Card Payment",
+            "UI / Theme / Menu",
+            "Other",
+        ],
+    )
+    details = st.text_area(
+        "ত্রুটির বিবরণ লিখো",
+        placeholder="কী করছিলেন, কী এরর বা সমস্যা দেখেছেন...",
+        height=120,
+    )
+
+    subject = f"[Thara AI Bug] {area} - {user_email}"
+    body = (
+        f"User: {user_full_name} ({user_email})\n"
+        f"Area: {area}\n"
+        f"Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+        f"Details:\n{(details or '').strip()}"
+    )
+
+    if st.button("Save Report", type="primary", use_container_width=True):
+        if not (details or "").strip():
+            st.error("আগে ত্রুটির বিবরণ লিখো।")
+        else:
+            save_bug_report(user_email, user_full_name, area, details)
+            st.session_state["open_bug_dialog"] = False
+            st.session_state["status_toast"] = ("success", "Bug report saved for admin")
+            st.rerun()
+
+    st.link_button(
+        "✉️ Open Email App to Admin",
+        build_mailto_link(subject, body),
+        use_container_width=True,
+    )
+
+
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
     st.session_state["confirm_clear_all_history"] = False
     open_menu_dialog()
+
+if st.session_state.get("open_bug_dialog"):
+    open_bug_report_dialog()
 
 active_page = st.session_state.setdefault("active_page", "chat")
 
