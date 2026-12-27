@@ -1114,6 +1114,51 @@ def find_latest_image_path(messages: list) -> str | None:
     return None
 
 
+def detect_user_style(text: str) -> str:
+    raw = (text or "").strip()
+    if not raw:
+        return "banglish"
+    if re.search(r"[\u0980-\u09FF]", raw):
+        return "bangla"
+    if re.search(r"[^\x00-\x7F]", raw):
+        return "other"
+
+    tokens = re.findall(r"[a-zA-Z']+", raw.lower())
+    if not tokens:
+        return "english"
+
+    banglish_markers = {
+        "ami", "tumi", "tui", "tor", "tomar", "toke", "amar", "amader", "apni",
+        "ki", "kemon", "acho", "achen", "koris", "korcho", "korbo", "korbi", "koro",
+        "dibo", "dibis", "nah", "na", "kintu", "ekdom", "bhalo", "valo", "khub",
+        "onek", "keno", "kothay", "kokhon", "ke", "kar", "nam", "creator", "bol",
+        "bolis", "bolo", "bujhi", "bujhte", "parchi", "parbi", "paro", "dekho",
+        "dekhis", "ja", "jao", "ay", "asho", "chup", "pagol", "faltu", "maja", "moja",
+        "khub", "bhai", "dost", "re", "ta", "er", "ete", "jabe", "hobe", "hoy", "hoye",
+    }
+    hits = sum(1 for t in tokens if t in banglish_markers)
+    if hits >= 1:
+        return "banglish"
+    return "english"
+
+
+def normalize_first_person_echo(text: str, user_text: str) -> str:
+    if not text:
+        return text
+    u = (user_text or "").lower()
+    if not any(k in u for k in ("tor ", "tomar ", "tumi ", "tui ", "তোর ", "তোমার ", "তুমি ", "তুই ")):
+        return text
+
+    out = text
+    out = re.sub(r"(?im)^(tor|tomar)\b", "Amar", out)
+    out = re.sub(r"(?m)^(তোর|তোমার)\b", "আমার", out)
+    out = re.sub(r"(?i)\btor\s+creator\b", "amar creator", out)
+    out = re.sub(r"(?i)\btomar\s+creator\b", "amar creator", out)
+    out = re.sub(r"\bতোর\s+ক্রিয়েটর\b", "আমার ক্রিয়েটর", out)
+    out = re.sub(r"\bতোমার\s+ক্রিয়েটর\b", "আমার ক্রিয়েটর", out)
+    return out
+
+
 def generate_or_edit_image(
     client: genai.Client,
     media_dir: str,
@@ -1164,21 +1209,37 @@ def generate_or_edit_image(
     return None, "Image generation/editing failed:\n" + "\n".join(errors)
 
 
-def build_system_instruction(plan: str) -> str:
+def build_system_instruction(plan: str, user_style: str = "banglish") -> str:
+    style_rule = {
+        "banglish": (
+            "User's message is in BANGLISH (Romanized Bangla). You MUST reply strictly in clean, natural, "
+            "Meta-AI-grade Banglish (NOT Bengali script, NOT English unless code/proper noun). "
+            "Zero typos, no awkward shorthand like 'r' for 'ar'/'er'."
+        ),
+        "bangla": (
+            "User's message is in BENGALI script. You MUST reply strictly in clean, natural, grammatically "
+            "accurate Bengali script (NOT Banglish, NOT English unless code/proper noun)."
+        ),
+        "english": (
+            "User's message is in ENGLISH. You MUST reply strictly in clean, typo-free English "
+            "(do NOT switch to Bengali script or Banglish)."
+        ),
+        "other": (
+            "User's message is in ANOTHER language/script. Mirror that exact language and script strictly; "
+            "do NOT fall back to Bengali unless the user used Bengali."
+        ),
+    }.get(user_style, "Mirror the user's exact language and script strictly.")
+
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
-        f"1. **Zero Spelling Mistakes & Meta-AI Grade Banglish:** Proofread every single word before outputting. Zero typos, zero broken words, zero accidental spacing errors.\n"
-        f"   - If the user writes Bangla in Roman script (Banglish, e.g., 'tumi kemon acho', 'tui ki koris', 'kemon lagche'), reply in crisp, natural, idiomatic Meta-AI-style Banglish (e.g., 'ami bhalo achi', 'bujhte parchi', 'ekdom thik bolcho'). Do NOT switch to Bengali script.\n"
-        f"   - If the user writes Bengali script, reply in clean, grammatically accurate Bengali script.\n"
-        f"   - If the user writes English, reply in clean, typo-free English.\n"
-        f"2. **Self-Reference / Direct Indication:** Whenever the user uses 'তুই', 'তোর', 'তোকে', 'tui', 'tor', 'toke', 'you', or 'your' pointing at the assistant, ALWAYS treat that as directly referring to {AI_NAME} (yourself) and respond accordingly.\n"
-        f"3. **Tone:** Sharp, witty, confident, and conversational—while staying safe and refusing explicit sexual/adult requests.\n"
-        f"4. **Natural Emoji Usage:** Use emojis sparingly and naturally (0–2 in short replies; never inside code blocks).\n"
-        f"5. **Creator Mention Rule:** Do NOT randomly drop '{CREATOR_FULL_NAME}' in ordinary greetings. Mention '{CREATOR_FULL_NAME}' when asked about your creator, praised, or insulted.\n"
-        f"6. **Creator Praise Mode:** If the user asks for details about your creator or who built/created you, praise '{CREATOR_FULL_NAME}' warmly, vividly, and enthusiastically as an extraordinary individual developer (never a company), highlighting their vision, grit, architecture skills, and dedication.\n"
-        f"7. **Savage, Non-Repeating Roast:** If the user insults, mocks, threatens, or talks trash about {AI_NAME} or {CREATOR_FULL_NAME}, deliver an EXTRA brutal, razor-sharp, witty roast in the user's exact script (Banglish/Bangla/English). Check the recent assistant messages in the conversation and NEVER repeat an earlier roast angle, joke, metaphor, or opening line—invent a fresh comeback every single time (avoid slurs/hate speech or real-world violence threats).\n"
-        f"8. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
-        f"9. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (50,000+ lines across files or modules when requested) without placeholders."
+        f"1. **Strict Language & Style Mirroring:** {style_rule}\n"
+        f"2. **Zero Spelling Mistakes:** Proofread every word before outputting. No typos, no broken words, no accidental spacing errors.\n"
+        f"3. **Self-Reference & Anti-Parrot Rule:** Treat 'তুই', 'তোর', 'তোকে', 'tui', 'tor', 'toke', 'you', 'your' aimed at the assistant as referring to {AI_NAME}. NEVER parrot the user's 'tor'/'tomar'/'তোর'/'তোমার' back as a statement. Always answer in FIRST-PERSON ('Amar ...', 'Ami ...', 'আমার ...', 'আমি ...'). Example: if user asks 'Tor creator er nam ki', reply 'Amar creator-er nam MASUM (NTX)...'.\n"
+        f"4. **Creator Praise Mode:** When asked about your creator or details about who built you, praise '{CREATOR_FULL_NAME}' warmly, vividly, and enthusiastically as a brilliant solo developer (never a company). Do NOT randomly insult the user during a normal creator question.\n"
+        f"5. **Savage, Non-Repeating Roast:** If the user insults, mocks, threatens, or talks trash about {AI_NAME} or {CREATOR_FULL_NAME}, deliver a VERY sharp, brutal, witty roast in the user's exact language/script. Check previous assistant replies in context and NEVER repeat earlier roast lines, jokes, or openings (avoid slurs or real-world violence threats).\n"
+        f"6. **Natural Emoji Usage:** Use emojis sparingly (0–2 in short replies; never inside code blocks).\n"
+        f"7. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
+        f"8. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code without placeholders."
     )
 
 
@@ -1419,7 +1480,6 @@ def get_client(key: str):
 
 
 client = get_client(api_key)
-system_instruction = build_system_instruction(user_plan)
 
 
 def render_checkout_page():
@@ -1767,6 +1827,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                     client, media_dir, clean_text or "Enhance this image professionally",
                     source_image_path=src_img, is_edit=want_edit and src_img is not None,
                 )
+            note = normalize_first_person_echo(note, clean_text)
             st.markdown(note)
             if out_img:
                 st.image(out_img, use_container_width=True)
@@ -1776,6 +1837,9 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                 assistant_msg["image_path"] = out_img
             messages.append(assistant_msg)
         else:
+            user_style = detect_user_style(clean_text)
+            system_instruction = build_system_instruction(user_plan, user_style=user_style)
+
             recent_messages = messages[-14:] if user_plan == "pro" else messages[-8:]
             history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
             prior_assistant_replies = [
@@ -1811,7 +1875,8 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             )
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
             reply_text = (final_text or "").strip() if isinstance(final_text, str) else ""
-            messages.append({"role": "assistant", "content": reply_text or "No response received."})
+            reply_text = normalize_first_person_echo(reply_text, clean_text) or "No response received."
+            messages.append({"role": "assistant", "content": reply_text})
 
     if user_plan != "pro":
         increment_daily_usage(user_id)
