@@ -98,11 +98,6 @@ st.markdown(
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
         transition: all 0.2s ease !important;
     }
-    .st-key-open_menu_btn button:hover {
-        transform: translateY(-2px) scale(1.04) !important;
-        background: linear-gradient(135deg, #1f2937, #374151) !important;
-        border-color: rgba(96, 165, 250, 0.55) !important;
-    }
 
     .st-key-back_to_chat_btn button {
         border-radius: 12px !important;
@@ -115,10 +110,12 @@ st.markdown(
         box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
 
-    div[data-testid="stDialog"] button {
-        border-radius: 12px !important;
-        font-weight: 600 !important;
-        transition: all 0.18s ease !important;
+    /* Highlight Apply Promo Code only when enabled */
+    .st-key-apply_promo_btn button:not(:disabled) {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+        color: #ffffff !important;
+        border: none !important;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
     }
 
     [data-testid="stChatMessageAvatarUser"],
@@ -321,11 +318,7 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "bla
 
 
 def get_default_settings() -> dict:
-    return {
-        "theme": "Light",
-        "auto_save_history": True,
-        "temperature": 0.8,
-    }
+    return {"theme": "Light", "temperature": 0.8}
 
 
 def get_user_settings(user_id: str) -> dict:
@@ -347,7 +340,6 @@ def get_oauth_config() -> dict:
             cfg = dict(section)
     except Exception:
         cfg = {}
-
     return {
         "client_id": str(cfg.get("client_id") or os.getenv("GOOGLE_CLIENT_ID", "")).strip(),
         "client_secret": str(cfg.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET", "")).strip(),
@@ -363,7 +355,7 @@ def get_subscriptions_file() -> str:
 def get_user_subscription(email: str) -> dict:
     normalized = (email or "").strip().lower()
     if not normalized:
-        return {"plan": "free", "badge": "black", "expires_at": None}
+        return {"plan": "free", "badge": "black", "expired": False}
     path = get_subscriptions_file()
     if os.path.exists(path):
         try:
@@ -374,9 +366,8 @@ def get_user_subscription(email: str) -> dict:
                 expires_raw = entry.get("expires_at")
                 if expires_raw:
                     try:
-                        exp_dt = datetime.fromisoformat(expires_raw)
-                        if datetime.now() >= exp_dt:
-                            return {"plan": "free", "badge": "black", "expires_at": expires_raw, "expired": True}
+                        if datetime.now() >= datetime.fromisoformat(expires_raw):
+                            return {"plan": "free", "badge": "black", "expired": True}
                     except Exception:
                         pass
                 badge = entry.get("badge")
@@ -388,16 +379,10 @@ def get_user_subscription(email: str) -> dict:
                         badge = "blue"
                     else:
                         badge = "black"
-                return {
-                    "plan": "pro",
-                    "badge": badge,
-                    "expires_at": expires_raw,
-                    "duration_label": entry.get("duration_label", ""),
-                    "expired": False,
-                }
+                return {"plan": "pro", "badge": badge, "expired": False}
         except Exception:
             pass
-    return {"plan": "free", "badge": "black", "expires_at": None, "expired": False}
+    return {"plan": "free", "badge": "black", "expired": False}
 
 
 def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
@@ -413,7 +398,6 @@ def activate_pro_subscription(email: str, source: str, badge_color: str, duratio
         except Exception:
             subs = {}
     now = datetime.now()
-    expires_at = now + timedelta(days=duration_days)
     subs[normalized] = {
         "plan": "pro",
         "badge": badge_color,
@@ -421,7 +405,7 @@ def activate_pro_subscription(email: str, source: str, badge_color: str, duratio
         "duration_days": duration_days,
         "duration_label": duration_label,
         "activated_at": now.isoformat(),
-        "expires_at": expires_at.isoformat(),
+        "expires_at": (now + timedelta(days=duration_days)).isoformat(),
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(subs, f, ensure_ascii=False, indent=2)
@@ -439,10 +423,7 @@ def cancel_pro_subscription(email: str) -> None:
                     subs = data
         except Exception:
             subs = {}
-    subs[normalized] = {
-        "plan": "free",
-        "cancelled_at": datetime.now().isoformat(),
-    }
+    subs[normalized] = {"plan": "free", "cancelled_at": datetime.now().isoformat()}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(subs, f, ensure_ascii=False, indent=2)
 
@@ -514,9 +495,7 @@ def sanitize_user_id(raw_uid: str) -> str:
 def get_history_file(user_key: str) -> str:
     os.makedirs(HISTORY_DIR, exist_ok=True)
     safe = sanitize_user_id(user_key)
-    if user_key.startswith("g_"):
-        return os.path.join(HISTORY_DIR, f"{safe}.json")
-    return os.path.join(HISTORY_DIR, f"user_{safe}.json")
+    return os.path.join(HISTORY_DIR, f"{safe}.json") if user_key.startswith("g_") else os.path.join(HISTORY_DIR, f"user_{safe}.json")
 
 
 def get_user_media_dir(user_key: str) -> str:
@@ -538,9 +517,7 @@ def load_all_chats(user_key: str) -> dict:
         return {}
 
 
-def save_all_chats(user_key: str, chats: dict, auto_save: bool = True) -> None:
-    if not auto_save:
-        return
+def save_all_chats(user_key: str, chats: dict) -> None:
     path = get_history_file(user_key)
     try:
         with open(path, "w", encoding="utf-8") as f:
@@ -549,14 +526,14 @@ def save_all_chats(user_key: str, chats: dict, auto_save: bool = True) -> None:
         pass
 
 
-def create_new_chat(user_key: str, chats: dict, auto_save: bool = True) -> str:
+def create_new_chat(user_key: str, chats: dict) -> str:
     chat_id = str(uuid.uuid4())[:8]
     chats[chat_id] = {
         "title": "New Chat",
         "updated_at": datetime.now().strftime("%d %b %H:%M"),
         "messages": [],
     }
-    save_all_chats(user_key, chats, auto_save=auto_save)
+    save_all_chats(user_key, chats)
     return chat_id
 
 
@@ -585,8 +562,7 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
         timeout=20,
     )
     token_resp.raise_for_status()
-    token_data = token_resp.json()
-    access_token = token_data.get("access_token")
+    access_token = token_resp.json().get("access_token")
     if not access_token:
         raise RuntimeError("Google token exchange failed: access_token missing.")
 
@@ -603,9 +579,7 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
 
     first_name = str(info.get("given_name") or "").strip()
     last_name = str(info.get("family_name") or "").strip()
-    full_name = str(info.get("name") or "").strip()
-    if not full_name:
-        full_name = f"{first_name} {last_name}".strip() or email.split("@")[0]
+    full_name = str(info.get("name") or "").strip() or f"{first_name} {last_name}".strip() or email.split("@")[0]
 
     return {
         "email": email,
@@ -617,21 +591,13 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
 
 
 def logout_user() -> None:
-    keys_to_clear = [
-        k for k in st.session_state.keys()
-        if k.startswith(("chats_", "active_chat_", "settings_"))
-    ]
-    for k in keys_to_clear:
+    for k in [k for k in st.session_state.keys() if k.startswith(("chats_", "active_chat_", "settings_"))]:
         del st.session_state[k]
-    st.session_state.pop("google_user", None)
-    st.session_state.pop("oauth_state", None)
-    st.session_state.pop("pending_attachment", None)
-    st.session_state.pop("pending_voice", None)
-    st.session_state.pop("pending_turn", None)
-    st.session_state.pop("show_premium_dialog", None)
-    st.session_state.pop("show_card_checkout", None)
-    st.session_state.pop("active_page", None)
-    st.session_state.pop("status_toast", None)
+    for k in [
+        "google_user", "oauth_state", "pending_attachment", "pending_voice",
+        "pending_turn", "show_card_checkout", "active_page", "status_toast",
+    ]:
+        st.session_state.pop(k, None)
     st.query_params.clear()
     st.rerun()
 
@@ -683,20 +649,11 @@ def generate_or_edit_image(
         with open(source_image_path, "rb") as f:
             src_bytes = f.read()
         ext = os.path.splitext(source_image_path)[1].lower()
-        mime_map = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-        }
-        mime = mime_map.get(ext, "image/png")
+        mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(ext, "image/png")
         parts.append(types.Part.from_bytes(data=src_bytes, mime_type=mime))
-        parts.append(
-            f"Professionally edit this image according to the user's request: {prompt}. "
-            "Keep subject consistency, crisp lighting, clean composition, and high studio quality."
-        )
+        parts.append(f"Professionally edit this image according to: {prompt}.")
     else:
-        parts.append(f"Generate a high-resolution, visually striking, professional image for: {prompt}.")
+        parts.append(f"Generate a high-resolution, professional image for: {prompt}.")
 
     errors = []
     for model_name in IMAGE_MODELS:
@@ -718,9 +675,7 @@ def generate_or_edit_image(
                         out_path = os.path.join(media_dir, f"{prefix}_{uuid.uuid4().hex[:8]}.{ext}")
                         with open(out_path, "wb") as f:
                             f.write(inline.data)
-                        note = " ".join(caption_parts).strip() or (
-                            "Edited your image professionally." if is_edit else "Here is your generated image."
-                        )
+                        note = " ".join(caption_parts).strip() or ("Edited your image." if is_edit else "Here is your image.")
                         return out_path, note
                     txt = getattr(part, "text", None)
                     if txt:
@@ -734,19 +689,13 @@ def generate_or_edit_image(
 
 def build_system_instruction(plan: str) -> str:
     return (
-        f"You are {AI_NAME}. Follow these strict rules in every language:\n"
-        f"1. **Tone Mirroring:** Mirror the user's exact tone and formality. If the user is polite or formal, reply respectfully and formally. "
-        f"Only talk like a witty, close friend (Grok style) when the user initiates a casual or close-friend vibe.\n"
-        f"2. **Clean Design & Sparse Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
-        f"Do NOT put emojis on every line; use emojis sparingly only when needed.\n"
-        f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it.\n"
-        f"4. **Creator Identity:** Your creator is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
-        f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer.\n"
-        f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
-        f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
-        f"7. **Coding Power & Plan Tier:** Current plan tier is '{plan.upper()}'. "
-        f"If PRO: write massive, complete, modular, production-ready code (10,000+ lines if asked) without skipping sections.\n"
-        f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
+        f"You are {AI_NAME}. Follow these strict rules:\n"
+        f"1. **Tone Mirroring:** Mirror the user's exact tone and formality. Do NOT default to close-friend or Grok banter unless the user explicitly initiates a casual/close-friend vibe.\n"
+        f"2. **Creator Mention Rule:** NEVER mention your creator's name in greetings (like 'Hello', 'Hi') or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when the user explicitly asks who created, built, or developed you.\n"
+        f"3. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
+        f"4. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
+        f"5. **Language:** Reply in the same language as the user's latest message.\n"
+        f"6. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (10,000+ lines if requested) without placeholders."
     )
 
 
@@ -791,16 +740,10 @@ def stream_gemini_reply(
                 if not got_any:
                     raise RuntimeError("empty stream")
 
-                if (
-                    allow_continuation
-                    and "MAX_TOKENS" in (finish_reason or "")
-                    and continuation_round < PRO_MAX_CONTINUATIONS
-                ):
+                if allow_continuation and "MAX_TOKENS" in (finish_reason or "") and continuation_round < PRO_MAX_CONTINUATIONS:
                     continuation_round += 1
                     tail = "".join(full_chunks)[-2500:]
-                    current_contents = [
-                        "Continue the exact previous output seamlessly from where it stopped, without repeating:\n" + tail
-                    ]
+                    current_contents = ["Continue seamlessly from here without repeating:\n" + tail]
                     continue
                 break
             return
@@ -817,20 +760,15 @@ def enqueue_user_turn(
     chats: dict,
     active_chat: dict,
     user_text: str,
-    settings: dict,
     attachment: dict | None = None,
     voice: dict | None = None,
 ) -> bool:
     if plan != "pro":
         used = get_daily_usage(user_id)
         if used >= FREE_DAILY_MSG_LIMIT:
-            st.warning(
-                f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached. "
-                "Open Menu (⋮) → Try Premium to purchase or enter a promo code."
-            )
+            st.warning(f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached.")
             return False
 
-    auto_save = bool(settings.get("auto_save_history", True))
     messages = active_chat["messages"]
     clean_text = (user_text or "").strip()
     audio_path = None
@@ -872,7 +810,7 @@ def enqueue_user_turn(
     if active_chat["title"] == "New Chat":
         active_chat["title"] = clean_text[:28] + ("..." if len(clean_text) > 28 else "")
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, chats, auto_save=auto_save)
+    save_all_chats(user_id, chats)
 
     st.session_state["pending_turn"] = {
         "chat_id": st.session_state[f"active_chat_{user_id}"],
@@ -886,7 +824,7 @@ def enqueue_user_turn(
 # --- Google OAuth Gate ---
 oauth_cfg = get_oauth_config()
 if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
-    st.error("Google OAuth Secrets are not set. Add `client_id`, `client_secret`, and `redirect_uri` under `[google_oauth]`.")
+    st.error("Google OAuth Secrets are not set.")
     st.stop()
 
 query_params = st.query_params
@@ -901,7 +839,7 @@ if oauth_error:
 if auth_code and "google_user" not in st.session_state:
     expected_state = st.session_state.get("oauth_state")
     if expected_state and returned_state and returned_state != expected_state:
-        st.error("OAuth state verification failed. Please log in again.")
+        st.error("OAuth state verification failed.")
         st.query_params.clear()
     else:
         try:
@@ -919,11 +857,8 @@ if "google_user" not in st.session_state:
     render_logo(AI_NAME)
     st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
     st.divider()
-    st.subheader("Login or Sign up")
-    st.write("Select your Google account to fetch your name and enter Thara AI.")
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
-    auth_url = build_google_auth_url(oauth_cfg, oauth_state)
-    st.link_button("Continue with Google", auth_url, use_container_width=True)
+    st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
     st.stop()
 
 google_user = st.session_state["google_user"]
@@ -937,7 +872,6 @@ apply_theme_css(user_settings.get("theme", "Light"))
 sub_info = get_user_subscription(user_email)
 user_plan = sub_info["plan"]
 user_badge = sub_info["badge"]
-user_expires_at = sub_info.get("expires_at")
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -947,7 +881,7 @@ if chats_key not in st.session_state:
     st.session_state[chats_key] = load_all_chats(user_id)
 
 if not st.session_state[chats_key]:
-    first_id = create_new_chat(user_id, st.session_state[chats_key], auto_save=user_settings["auto_save_history"])
+    first_id = create_new_chat(user_id, st.session_state[chats_key])
     st.session_state[active_key] = first_id
 
 if active_key not in st.session_state or st.session_state[active_key] not in st.session_state[chats_key]:
@@ -963,7 +897,7 @@ if not api_key:
         api_key = ""
 
 if not api_key:
-    st.error("GEMINI_API_KEY is not set. Please add it to Secrets.")
+    st.error("GEMINI_API_KEY is not set.")
     st.stop()
 
 
@@ -976,16 +910,6 @@ client = get_client(api_key)
 system_instruction = build_system_instruction(user_plan)
 
 
-def format_expiry_text(expires_raw: str | None) -> str:
-    if not expires_raw:
-        return ""
-    try:
-        exp_dt = datetime.fromisoformat(expires_raw)
-        return exp_dt.strftime("%d %b %Y, %I:%M %p")
-    except Exception:
-        return expires_raw
-
-
 def render_premium_page():
     if st.button("← Back to Chat", key="back_to_chat_btn"):
         st.session_state["active_page"] = "chat"
@@ -993,10 +917,6 @@ def render_premium_page():
         st.rerun()
 
     st.markdown("### 👑 THARA PREMIUM")
-    st.caption(f"Crafted with vision by {CREATOR_FULL_NAME}")
-
-    if sub_info.get("expired"):
-        st.warning("Your previous PRO subscription has expired. Renew below to continue.")
 
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.7, 0.3], vertical_alignment="center")
@@ -1009,78 +929,63 @@ def render_premium_page():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        exp_text = format_expiry_text(user_expires_at)
-        st.success(f"PRO active ({user_badge.upper()} badge) • Valid until: {exp_text}")
+        st.success(f"PRO active ({user_badge.upper()} verified)")
         return
 
-    if st.session_state.get("show_card_checkout"):
-        st.markdown("#### Card Checkout")
-        st.caption("Choose your duration • Golden Verified Badge")
+    if st.button("Purchase Premium", type="primary", use_container_width=True):
+        st.session_state["show_card_checkout"] = not st.session_state.get("show_card_checkout", False)
+        st.rerun()
 
-        card_type = st.selectbox(
-            "Select Card Type",
-            ["Visa", "Mastercard", "Credit Card", "Debit Card"],
-        )
-        duration_label = st.selectbox(
-            "Select Validity / Duration",
-            list(CARD_PLAN_DURATIONS.keys()),
-        )
+    if st.session_state.get("show_card_checkout"):
+        st.markdown("#### Select Duration & Card Details")
+        duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
+        card_type = st.selectbox("Card Type", ["Visa", "Mastercard", "Credit Card", "Debit Card"])
         card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
         card_number = st.text_input("Card Number", placeholder="", max_chars=23)
 
         c_exp, c_cvv = st.columns(2)
         with c_exp:
-            expiry = st.text_input("Expiry Date (MM/YY)", placeholder="", max_chars=5)
+            expiry = st.text_input("Expiry (MM/YY)", placeholder="", max_chars=5)
         with c_cvv:
-            cvv = st.text_input("CVV / CVC", placeholder="", type="password", max_chars=4)
+            cvv = st.text_input("CVV", placeholder="", type="password", max_chars=4)
 
-        st.caption("Demo checkout: Luhn check only; no card data is stored or charged.")
-
-        c_pay, c_back = st.columns(2)
-        with c_pay:
-            if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
-                clean_cvv = re.sub(r"\D", "", cvv or "")
-                if not card_holder.strip():
-                    st.error("Please enter the cardholder name.")
-                elif not is_valid_card_number(card_number):
-                    st.error("Invalid card number.")
-                elif not is_valid_expiry(expiry):
-                    st.error("Invalid expiry date (MM/YY).")
-                elif len(clean_cvv) not in (3, 4):
-                    st.error("Invalid CVV.")
-                else:
-                    days = CARD_PLAN_DURATIONS[duration_label]
-                    activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
-                    st.session_state["show_card_checkout"] = False
-                    st.session_state["active_page"] = "chat"
-                    st.session_state["status_toast"] = ("success", f"PRO activated for {duration_label}")
-                    st.rerun()
-        with c_back:
-            if st.button("Back", use_container_width=True):
+        if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
+            clean_cvv = re.sub(r"\D", "", cvv or "")
+            if not card_holder.strip():
+                st.error("Please enter the cardholder name.")
+            elif not is_valid_card_number(card_number):
+                st.error("Invalid card number.")
+            elif not is_valid_expiry(expiry):
+                st.error("Invalid expiry date (MM/YY).")
+            elif len(clean_cvv) not in (3, 4):
+                st.error("Invalid CVV.")
+            else:
+                days = CARD_PLAN_DURATIONS[duration_label]
+                activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
                 st.session_state["show_card_checkout"] = False
+                st.session_state["active_page"] = "chat"
+                st.session_state["status_toast"] = ("success", "PRO activated")
                 st.rerun()
-        return
-
-    st.info("Card plans: 7 Days, 15 Days, 1 Month, or 1 Year (Gold Badge). Promo codes: 15 Days (Black) / 1 Month (Blue).")
-
-    if st.button("Purchase Premium", type="primary", use_container_width=True):
-        st.session_state["show_card_checkout"] = True
-        st.rerun()
 
     st.divider()
     st.markdown("**Promo Code**")
     promo_input = st.text_input("Enter promo code", placeholder="", label_visibility="collapsed", key="promo_code_input")
-    if st.button("Apply Promo Code", use_container_width=True):
+    promo_has_text = bool((promo_input or "").strip())
+
+    with st.container(key="apply_promo_btn"):
+        apply_clicked = st.button("Apply Promo Code", disabled=not promo_has_text, use_container_width=True)
+
+    if apply_clicked:
         code = promo_input.strip()
         if code == PROMO_CODE_BLACK:
             activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "PRO activated for 15 Days")
+            st.session_state["status_toast"] = ("success", "PRO activated")
             st.rerun()
         elif code == PROMO_CODE_BLUE:
             activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "PRO activated for 1 Month")
+            st.session_state["status_toast"] = ("success", "PRO activated")
             st.rerun()
         else:
             st.error("Invalid promo code.")
@@ -1096,8 +1001,7 @@ def render_settings_page():
 
     with st.expander("👤 Manage Account", expanded=True):
         st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
-        exp_note = f" • Until {format_expiry_text(user_expires_at)}" if user_plan == "pro" and user_expires_at else ""
-        st.caption(f"{user_email} • {user_plan.upper()}{exp_note}")
+        st.caption(f"{user_email} • {user_plan.upper()}")
         c_switch, c_out = st.columns(2)
         with c_switch:
             if st.button("Switch Google Account", use_container_width=True):
@@ -1109,32 +1013,16 @@ def render_settings_page():
     theme_opts = ["Light", "Dark"]
     current_theme = user_settings.get("theme", "Light")
     selected_theme = st.radio(
-        "Appearance",
+        "Theme",
         theme_opts,
         index=theme_opts.index(current_theme) if current_theme in theme_opts else 0,
         horizontal=True,
     )
 
-    auto_save = st.toggle(
-        "Auto-save Chat History",
-        value=bool(user_settings.get("auto_save_history", True)),
-    )
-
-    c_save, c_clear = st.columns(2)
-    with c_save:
-        if st.button("Save Settings", type="primary", use_container_width=True):
-            user_settings["theme"] = selected_theme
-            user_settings["auto_save_history"] = auto_save
-            st.session_state["status_toast"] = ("success", "Settings saved")
-            st.rerun()
-    with c_clear:
-        if st.button("Clear Current Chat", use_container_width=True):
-            cur_chats = st.session_state[chats_key]
-            cur_active = st.session_state[active_key]
-            cur_chats[cur_active]["messages"] = []
-            save_all_chats(user_id, cur_chats, auto_save=True)
-            st.session_state["status_toast"] = ("info", "Chat cleared")
-            st.rerun()
+    if st.button("Save Theme", type="primary", use_container_width=True):
+        user_settings["theme"] = selected_theme
+        st.session_state["status_toast"] = ("success", "Theme updated")
+        st.rerun()
 
 
 @st.dialog("Menu & Chat History")
@@ -1150,7 +1038,7 @@ def open_menu_dialog():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.caption(f"Plan: **PRO ({user_badge.upper()})** • Until {format_expiry_text(user_expires_at)}")
+        st.caption(f"Plan: **PRO ({user_badge.upper()})**")
     else:
         used_today = get_daily_usage(user_id)
         st.markdown(render_name_with_badge(user_full_name, False), unsafe_allow_html=True)
@@ -1174,25 +1062,14 @@ def open_menu_dialog():
     cur_active = st.session_state[active_key]
 
     if st.button("New Chat", use_container_width=True):
-        new_id = create_new_chat(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
-        st.session_state[active_key] = new_id
+        st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
     if st.button("Delete Current Chat", use_container_width=True):
         del cur_chats[cur_active]
-        save_all_chats(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
-        if not cur_chats:
-            st.session_state[active_key] = create_new_chat(user_id, cur_chats, auto_save=user_settings["auto_save_history"])
-        else:
-            st.session_state[active_key] = next(iter(cur_chats))
-        st.session_state["active_page"] = "chat"
-        st.rerun()
-
-    if st.button("Clear All History for This User", use_container_width=True):
-        st.session_state[chats_key] = {}
-        save_all_chats(user_id, {}, auto_save=True)
-        st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key], auto_save=user_settings["auto_save_history"])
+        save_all_chats(user_id, cur_chats)
+        st.session_state[active_key] = next(iter(cur_chats)) if cur_chats else create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
@@ -1201,12 +1078,7 @@ def open_menu_dialog():
     for cid in reversed(list(cur_chats.keys())):
         item = cur_chats[cid]
         label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
-        is_current = cid == cur_active
-        if st.button(
-            f"{'• ' if is_current else ''}{label}",
-            key=f"dialog_chat_{user_id}_{cid}",
-            use_container_width=True,
-        ):
+        if st.button(f"{'• ' if cid == cur_active else ''}{label}", key=f"dialog_chat_{user_id}_{cid}", use_container_width=True):
             st.session_state[active_key] = cid
             st.session_state["active_page"] = "chat"
             st.rerun()
@@ -1214,36 +1086,21 @@ def open_menu_dialog():
 
 @st.dialog("Send Image or Document")
 def open_attach_dialog():
-    file = st.file_uploader(
-        "Choose an image or document",
-        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
-    )
+    file = st.file_uploader("Choose an image or document", type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"])
     caption = st.text_input("Write a message / edit instruction (optional)", placeholder="")
     if file is not None:
         c1, c2 = st.columns(2)
         with c1:
             if st.button("Send Now", type="primary", use_container_width=True):
                 if enqueue_user_turn(
-                    user_id,
-                    user_plan,
-                    media_dir,
-                    st.session_state[chats_key],
-                    active_chat,
-                    caption,
-                    user_settings,
-                    attachment={
-                        "name": file.name,
-                        "mime": file.type or "application/octet-stream",
-                        "bytes": file.getvalue(),
-                    },
+                    user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, caption,
+                    attachment={"name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue()},
                 ):
                     st.rerun()
         with c2:
             if st.button("Attach Only", use_container_width=True):
                 st.session_state["pending_attachment"] = {
-                    "name": file.name,
-                    "mime": file.type or "application/octet-stream",
-                    "bytes": file.getvalue(),
+                    "name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue(),
                 }
                 st.rerun()
 
@@ -1257,25 +1114,13 @@ def open_voice_dialog():
         with c1:
             if st.button("Send Voice", type="primary", use_container_width=True):
                 if enqueue_user_turn(
-                    user_id,
-                    user_plan,
-                    media_dir,
-                    st.session_state[chats_key],
-                    active_chat,
-                    note,
-                    user_settings,
-                    voice={
-                        "mime": audio.type or "audio/wav",
-                        "bytes": audio.getvalue(),
-                    },
+                    user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, note,
+                    voice={"mime": audio.type or "audio/wav", "bytes": audio.getvalue()},
                 ):
                     st.rerun()
         with c2:
             if st.button("Attach Only", use_container_width=True):
-                st.session_state["pending_voice"] = {
-                    "mime": audio.type or "audio/wav",
-                    "bytes": audio.getvalue(),
-                }
+                st.session_state["pending_voice"] = {"mime": audio.type or "audio/wav", "bytes": audio.getvalue()}
                 st.rerun()
 
 
@@ -1321,12 +1166,9 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     clean_text = pending_turn.get("clean_text", "")
     image_path = pending_turn.get("image_path")
     gemini_parts = pending_turn.get("gemini_parts", [])
-    auto_save = bool(user_settings.get("auto_save_history", True))
 
     prev_messages = messages[:-1]
-    want_edit = image_path is not None or (
-        is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None
-    )
+    want_edit = image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None)
     want_create = (not want_edit) and is_image_create_request(clean_text)
 
     with st.chat_message("assistant"):
@@ -1334,11 +1176,8 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             src_img = image_path or find_latest_image_path(prev_messages)
             with st.spinner("Generating / editing image..."):
                 out_img, note = generate_or_edit_image(
-                    client,
-                    media_dir,
-                    clean_text or "Enhance this image professionally",
-                    source_image_path=src_img,
-                    is_edit=want_edit and src_img is not None,
+                    client, media_dir, clean_text or "Enhance this image professionally",
+                    source_image_path=src_img, is_edit=want_edit and src_img is not None,
                 )
             st.markdown(note)
             if out_img:
@@ -1349,20 +1188,16 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             messages.append(assistant_msg)
         else:
             recent_messages = messages[-12:] if user_plan == "pro" else messages[-6:]
-            history_lines = [
-                f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
-                for m in recent_messages[:-1]
-            ]
+            history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
             contents_payload = []
             if history_lines:
                 contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
             contents_payload.append(f"Current user message: {clean_text}")
             contents_payload.extend(gemini_parts)
 
-            if user_plan == "pro":
-                max_tokens = PRO_MAX_OUTPUT_TOKENS
-            else:
-                max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
+            max_tokens = PRO_MAX_OUTPUT_TOKENS if user_plan == "pro" else (
+                FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
+            )
 
             final_text = st.write_stream(
                 stream_gemini_reply(
@@ -1380,7 +1215,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     if user_plan != "pro":
         increment_daily_usage(user_id)
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, st.session_state[chats_key], auto_save=auto_save)
+    save_all_chats(user_id, st.session_state[chats_key])
     st.session_state.pop("pending_turn", None)
     st.rerun()
 
@@ -1414,11 +1249,7 @@ with st.container(key="pill_wrap"):
         with st.form(key=f"pill_form_{active_key}_{msg_counter}", clear_on_submit=True):
             fc_input, fc_send = st.columns([0.84, 0.16], vertical_alignment="center")
             with fc_input:
-                typed_text = st.text_input(
-                    "Message",
-                    placeholder="Ask Thara AI...",
-                    label_visibility="collapsed",
-                )
+                typed_text = st.text_input("Message", placeholder="Ask Thara AI...", label_visibility="collapsed")
             with fc_send:
                 submitted = st.form_submit_button("➤", type="primary", help="Send message")
     with c_mic:
@@ -1427,15 +1258,8 @@ with st.container(key="pill_wrap"):
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
     if enqueue_user_turn(
-        user_id,
-        user_plan,
-        media_dir,
-        st.session_state[chats_key],
-        active_chat,
-        typed_text,
-        user_settings,
-        attachment=pending_att,
-        voice=pending_voice,
+        user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, typed_text,
+        attachment=pending_att, voice=pending_voice,
     ):
         st.session_state.pop("pending_attachment", None)
         st.session_state.pop("pending_voice", None)
