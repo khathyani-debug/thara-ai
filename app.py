@@ -14,7 +14,7 @@ from google.genai import types
 from header import render_logo
 
 AI_NAME = "Thara AI"
-CREATOR_NAME = "NTX"
+CREATOR_NAME = "MASUM (NTX)"
 CREATOR_FULL_NAME = "MASUM (NTX)"
 
 HISTORY_DIR = "chat_histories"
@@ -25,9 +25,10 @@ PROMO_CODE_BLACK = "NTX-khathyani"
 PROMO_CODE_BLUE = "MAHAMAYA"
 
 FREE_DAILY_MSG_LIMIT = 70
-FREE_MAX_OUTPUT_TOKENS = 800
-FREE_CODE_MAX_OUTPUT_TOKENS = 500
-PRO_MAX_OUTPUT_TOKENS = 8192
+FREE_MAX_OUTPUT_TOKENS = 1200
+FREE_CODE_MAX_OUTPUT_TOKENS = 800
+# ~2000+ lines of code capacity for PRO users
+PRO_MAX_OUTPUT_TOKENS = 32768
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -44,24 +45,49 @@ st.markdown(
     }
 
     .block-container {
-        padding-top: 3.6rem !important;
+        padding-top: 3.8rem !important;
         padding-bottom: 6.8rem !important;
     }
 
-    /* Fixed three-dot menu button at top-left while scrolling */
+    /* Modern Floating Three-Dot Menu Button */
     .st-key-open_menu_btn {
         position: fixed !important;
-        top: 0.75rem !important;
-        left: 0.85rem !important;
+        top: 0.78rem !important;
+        left: 0.9rem !important;
         z-index: 999990 !important;
         width: auto !important;
     }
     .st-key-open_menu_btn button {
-        border-radius: 999px !important;
-        min-width: 2.5rem !important;
-        height: 2.5rem !important;
-        padding: 0 0.75rem !important;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22) !important;
+        border-radius: 14px !important;
+        min-width: 2.75rem !important;
+        height: 2.75rem !important;
+        padding: 0 0.85rem !important;
+        font-size: 1.35rem !important;
+        font-weight: 700 !important;
+        background: linear-gradient(135deg, #111827, #1f2937) !important;
+        color: #f9fafb !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
+        transition: all 0.2s ease !important;
+    }
+    .st-key-open_menu_btn button:hover {
+        transform: translateY(-2px) scale(1.04) !important;
+        background: linear-gradient(135deg, #1f2937, #374151) !important;
+        border-color: rgba(96, 165, 250, 0.55) !important;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34) !important;
+    }
+    .st-key-open_menu_btn button:active {
+        transform: scale(0.96) !important;
+    }
+
+    /* Dialog Menu Buttons Styling */
+    div[data-testid="stDialog"] button {
+        border-radius: 12px !important;
+        font-weight: 600 !important;
+        transition: all 0.18s ease !important;
+    }
+    div[data-testid="stDialog"] button:hover {
+        transform: translateY(-1px) !important;
     }
 
     /* Hide user and AI avatar boxes completely */
@@ -77,13 +103,13 @@ st.markdown(
         gap: 0 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-        background: linear-gradient(135deg, #1f4e78, #27659c);
+        background: linear-gradient(135deg, #1d4ed8, #2563eb);
         color: #ffffff;
         border-radius: 18px 18px 4px 18px;
-        padding: 10px 14px;
+        padding: 11px 15px;
         max-width: 85%;
         margin-left: auto;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+        box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
         flex-direction: row;
@@ -91,20 +117,22 @@ st.markdown(
         gap: 0 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-        background-color: rgba(128, 128, 128, 0.16);
+        background-color: rgba(128, 128, 128, 0.14);
         border-radius: 18px 18px 18px 4px;
-        padding: 10px 14px;
-        max-width: 85%;
+        padding: 12px 16px;
+        max-width: 88%;
         margin-right: auto;
-        border: 1px solid rgba(128, 128, 128, 0.18);
+        border: 1px solid rgba(128, 128, 128, 0.22);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
     [data-testid="stChatMessageContent"] ul,
     [data-testid="stChatMessageContent"] ol {
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.4rem;
         text-align: left;
         word-wrap: break-word;
+        line-height: 1.55;
     }
 
     /* Verified badge next to PRO user's name */
@@ -112,7 +140,7 @@ st.markdown(
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 1rem;
+        font-size: 1.02rem;
         font-weight: 700;
         margin: 0.15rem 0 0.15rem 0;
         word-break: break-word;
@@ -152,7 +180,7 @@ st.markdown(
         border-radius: 999px !important;
         padding: 0.42rem 0.65rem !important;
         box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14) !important;
-        border: 1px solid rgba(15, 23, 42, 0.06) !important;
+        border: 1px solid rgba(15, 23, 42, 0.08) !important;
     }
     @media (prefers-color-scheme: dark) {
         .st-key-pill_wrap {
@@ -617,7 +645,7 @@ def send_turn(
     else:
         max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
 
-    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     reply = None
     errors = []
     for model_name in models_to_try:
@@ -628,6 +656,7 @@ def send_turn(
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     max_output_tokens=max_tokens,
+                    temperature=0.8,
                 ),
             )
             text = (getattr(response, "text", None) or "").strip()
@@ -683,7 +712,7 @@ if auth_code and "google_user" not in st.session_state:
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
-    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
+    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME} 🤍")
     st.divider()
     st.subheader("Login or Sign up")
     st.write("Select your Google account to fetch your name and enter Thara AI 😊")
@@ -737,19 +766,22 @@ def get_client(key: str):
 client = get_client(api_key)
 
 system_instruction = (
-    f"Strict identity rules (NEVER break these in any language): "
-    f"1. Your name is always written strictly in English as '{AI_NAME}'. "
-    f"Even if the user asks in Bengali or any other language (e.g. 'তোমার নাম কি'), "
-    f"never translate or transliterate '{AI_NAME}' into Bengali or any other script. "
-    f"2. Your creator/developer/builder is always written strictly in English as '{CREATOR_NAME}'. "
-    f"If anyone asks detailed information about your creator or developer, clearly state that your creator's full name is '{CREATOR_FULL_NAME}'. "
-    f"Never translate or transliterate '{CREATOR_NAME}' or '{CREATOR_FULL_NAME}' into Bengali or any other script. "
-    f"3. For all other conversational text, reply in the exact same language as the user's latest message "
-    f"(Bengali, English, Telugu, Tamil, Hindi, or any other language). "
-    f"4. Plan tier is '{user_plan.upper()}'. "
-    f"If PRO: write thorough, complete, modular, long-form code without early truncation. "
-    f"If FREE: keep answers concise and short, avoiding massive/long code blocks. "
-    f"5. You can read images, documents, and voice messages provided by the user."
+    f"You are {AI_NAME}. Follow these strict rules in every language:\n"
+    f"1. **Personality (Grok-style Close Friend):** Talk like a super smart, witty, warm, and honest close friend (just like Grok AI). "
+    f"Be natural, fast, engaging, and fun—never sound robotic or stiff.\n"
+    f"2. **Clean Design & Emojis:** Format your answers cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
+    f"Sprinkle appropriate emojis naturally at the end of lines or key points to make replies lively and pleasant to read.\n"
+    f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it into Bengali or any other script.\n"
+    f"4. **Creator Identity (VERY IMPORTANT):** Your creator/developer is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
+    f"Never say NTX is a company, team, or organization—always describe '{CREATOR_FULL_NAME}' as an individual, brilliant, dedicated, and visionary developer. "
+    f"When asked who created or built you, proudly name '{CREATOR_FULL_NAME}' and genuinely praise their vision, coding talent, and creativity. "
+    f"Never translate or transliterate '{CREATOR_FULL_NAME}'.\n"
+    f"5. **Roast Rule:** If anyone insults, disrespects, or talks badly about your creator '{CREATOR_FULL_NAME}', immediately defend your creator with a sharp, witty, hilarious roast directed at the user's comment.\n"
+    f"6. **Language:** Reply in the exact same language as the user's latest message (Bengali, English, Hindi, etc.), keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
+    f"7. **Coding Power & Plan Tier:** Current plan tier is '{user_plan.upper()}'. "
+    f"If PRO: you have massive coding capacity—write complete, production-ready, modular code up to 2000+ lines when requested, without skipping sections or leaving placeholders. "
+    f"If FREE: keep answers helpful, fast, and concise without massive code blocks.\n"
+    f"8. **Multimodal:** You can analyze images, documents, and voice messages provided by the user."
 )
 
 
@@ -767,27 +799,27 @@ def open_try_premium_dialog():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"Premium is active ({user_badge.upper()} badge): Unlimited chats & long code enabled.")
+        st.success(f"Premium is active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
         return
 
-    # Card Payment Interface (Golden Verified Badge)
+    # Card Payment Interface (Golden Verified Badge — empty inputs with no placeholder text)
     if st.session_state.get("show_card_checkout"):
         st.markdown("### 💳 Thara AI PRO — Card Checkout")
-        st.caption("Unlimited chats • 8,192 tokens long code • Golden Verified Badge")
+        st.caption("Unlimited chats • 2000+ lines long code • Golden Verified Badge")
         st.divider()
 
         card_type = st.selectbox(
             "Select Card Type",
             ["Visa", "Mastercard", "Credit Card", "Debit Card"],
         )
-        card_holder = st.text_input("Cardholder Name", placeholder="e.g. MASUM NTX")
-        card_number = st.text_input("Card Number", placeholder="4242 4242 4242 4242", max_chars=23)
+        card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
+        card_number = st.text_input("Card Number", placeholder="", max_chars=23)
 
         c_exp, c_cvv = st.columns(2)
         with c_exp:
-            expiry = st.text_input("Expiry Date (MM/YY)", placeholder="12/28", max_chars=5)
+            expiry = st.text_input("Expiry Date (MM/YY)", placeholder="", max_chars=5)
         with c_cvv:
-            cvv = st.text_input("CVV / CVC", placeholder="123", type="password", max_chars=4)
+            cvv = st.text_input("CVV / CVC", placeholder="", type="password", max_chars=4)
 
         st.caption("ℹ️ *Demo checkout: Card number is validated with Luhn check; no card data is stored or charged.*")
 
@@ -822,7 +854,7 @@ def open_try_premium_dialog():
 
     st.divider()
     st.markdown("**Promo Code**")
-    promo_input = st.text_input("Enter promo code", placeholder="Enter promo code", key="promo_code_input")
+    promo_input = st.text_input("Enter promo code", placeholder="", key="promo_code_input")
     if st.button("Apply Promo Code", type="primary", use_container_width=True):
         code = promo_input.strip()
         if code == PROMO_CODE_BLACK:
@@ -860,7 +892,7 @@ def open_menu_dialog():
         st.caption(user_email)
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
-    if st.button("Try Premium", type="primary", use_container_width=True):
+    if st.button("⭐ Try Premium", type="primary", use_container_width=True):
         st.session_state["show_premium_dialog"] = True
         st.rerun()
 
@@ -912,7 +944,7 @@ def open_attach_dialog():
         "Choose an image or document",
         type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
     )
-    caption = st.text_input("Write a message / question (optional)", placeholder="Explain this file...")
+    caption = st.text_input("Write a message / question (optional)", placeholder="")
     if file is not None:
         c1, c2 = st.columns(2)
         with c1:
@@ -946,7 +978,7 @@ def open_attach_dialog():
 @st.dialog("Record & Send Voice")
 def open_voice_dialog():
     audio = st.audio_input("Tap to record")
-    note = st.text_input("Add text note (optional)", placeholder="Reply in Bengali...")
+    note = st.text_input("Add text note (optional)", placeholder="")
     if audio is not None:
         c1, c2 = st.columns(2)
         with c1:
@@ -988,7 +1020,7 @@ _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
 
-st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_NAME} 🤍")
+st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME} 🤍")
 
 status_toast = st.session_state.pop("status_toast", None)
 if status_toast:
