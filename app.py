@@ -45,8 +45,21 @@ st.markdown(
     }
 
     .block-container {
-        padding-top: 3.8rem !important;
+        padding-top: 3.4rem !important;
         padding-bottom: 8.6rem !important;
+    }
+
+    /* Compact layout on Premium page so Promo Code fits without heavy scrolling */
+    .premium-mode .block-container {
+        padding-top: 2.8rem !important;
+        padding-bottom: 1.4rem !important;
+    }
+    .premium-mode hr {
+        margin: 0.55rem 0 !important;
+    }
+    .premium-mode [data-testid="stAlert"] {
+        padding: 0.55rem 0.8rem !important;
+        margin-bottom: 0.55rem !important;
     }
 
     /* Hide pill composer when on Premium page */
@@ -57,17 +70,17 @@ st.markdown(
     /* Modern Floating Three-Dot Menu Button */
     .st-key-open_menu_btn {
         position: fixed !important;
-        top: 0.78rem !important;
-        left: 0.9rem !important;
+        top: 0.65rem !important;
+        left: 0.8rem !important;
         z-index: 999990 !important;
         width: auto !important;
     }
     .st-key-open_menu_btn button {
         border-radius: 14px !important;
-        min-width: 2.75rem !important;
-        height: 2.75rem !important;
-        padding: 0 0.85rem !important;
-        font-size: 1.35rem !important;
+        min-width: 2.65rem !important;
+        height: 2.65rem !important;
+        padding: 0 0.8rem !important;
+        font-size: 1.3rem !important;
         font-weight: 700 !important;
         background: linear-gradient(135deg, #111827, #1f2937) !important;
         color: #f9fafb !important;
@@ -79,10 +92,22 @@ st.markdown(
         transform: translateY(-2px) scale(1.04) !important;
         background: linear-gradient(135deg, #1f2937, #374151) !important;
         border-color: rgba(96, 165, 250, 0.55) !important;
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34) !important;
     }
-    .st-key-open_menu_btn button:active {
-        transform: scale(0.96) !important;
+
+    /* Bold & visible Back to Chat button */
+    .st-key-back_to_chat_btn button {
+        border-radius: 12px !important;
+        font-weight: 800 !important;
+        font-size: 0.95rem !important;
+        padding: 0.45rem 0.95rem !important;
+        background: linear-gradient(135deg, #0f172a, #1e293b) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(148, 163, 184, 0.45) !important;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
+    }
+    .st-key-back_to_chat_btn button:hover {
+        background: linear-gradient(135deg, #1e293b, #334155) !important;
+        transform: translateY(-1px) !important;
     }
 
     /* Dialog Menu Buttons Styling */
@@ -718,10 +743,10 @@ if auth_code and "google_user" not in st.session_state:
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
-    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME} 🤍")
+    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
     st.divider()
     st.subheader("Login or Sign up")
-    st.write("Select your Google account to fetch your name and enter Thara AI 😊")
+    st.write("Select your Google account to fetch your name and enter Thara AI.")
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
     auth_url = build_google_auth_url(oauth_cfg, oauth_state)
     st.link_button("Continue with Google", auth_url, use_container_width=True)
@@ -773,21 +798,20 @@ client = get_client(api_key)
 
 system_instruction = (
     f"You are {AI_NAME}. Follow these strict rules in every language:\n"
-    f"1. **Personality (Grok-style Close Friend):** Talk like a super smart, witty, warm, and honest close friend (just like Grok AI). "
-    f"Be natural, fast, engaging, and fun—never sound robotic or stiff.\n"
-    f"2. **Clean Design & Emojis:** Format your answers cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
-    f"Sprinkle appropriate emojis naturally at the end of lines or key points to make replies lively and pleasant to read.\n"
-    f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it into Bengali or any other script.\n"
-    f"4. **Creator Identity (VERY IMPORTANT):** Your creator/developer is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
-    f"Never say NTX is a company, team, or organization—always describe '{CREATOR_FULL_NAME}' as an individual, brilliant, dedicated, and visionary developer. "
-    f"When asked who created or built you, proudly name '{CREATOR_FULL_NAME}' and genuinely praise their vision, coding talent, and creativity. "
+    f"1. **Personality (Grok-style Close Friend):** Talk like a smart, witty, warm, and honest close friend (like Grok AI). "
+    f"Be natural, fast, engaging, and fun—never robotic.\n"
+    f"2. **Clean Design & Sparse Emojis:** Format replies cleanly with short paragraphs, bold highlights, and bullet points when helpful. "
+    f"Do NOT put emojis on every line; use emojis sparingly only when truly needed for emphasis.\n"
+    f"3. **Strict Identity:** Always write your name strictly in English as '{AI_NAME}'. Never translate or transliterate it.\n"
+    f"4. **Creator Identity:** Your creator is a specific individual person named strictly in English as '{CREATOR_FULL_NAME}'. "
+    f"Never say NTX is a company, team, or organization. Always praise '{CREATOR_FULL_NAME}' as an individual visionary developer. "
     f"Never translate or transliterate '{CREATOR_FULL_NAME}'.\n"
-    f"5. **Roast Rule:** If anyone insults, disrespects, or talks badly about your creator '{CREATOR_FULL_NAME}', immediately defend your creator with a sharp, witty, hilarious roast directed at the user's comment.\n"
-    f"6. **Language:** Reply in the exact same language as the user's latest message (Bengali, English, Hindi, etc.), keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
+    f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
+    f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
     f"7. **Coding Power & Plan Tier:** Current plan tier is '{user_plan.upper()}'. "
-    f"If PRO: you have massive coding capacity—write complete, production-ready, modular code up to 2000+ lines when requested, without skipping sections or leaving placeholders. "
-    f"If FREE: keep answers helpful, fast, and concise without massive code blocks.\n"
-    f"8. **Multimodal:** You can analyze images, documents, and voice messages provided by the user."
+    f"If PRO: write complete, modular code up to 2000+ lines without truncation. "
+    f"If FREE: keep answers concise without massive code blocks.\n"
+    f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
 )
 
 
@@ -797,10 +821,8 @@ def render_premium_page():
         st.session_state["show_card_checkout"] = False
         st.rerun()
 
-    st.divider()
-    render_logo(AI_NAME)
-    st.markdown("## 👑 Thara AI Premium")
-    st.caption(f"Crafted with vision by {CREATOR_FULL_NAME} ✨")
+    st.markdown("### THARA PREMIUM")
+    st.caption(f"Crafted with vision by {CREATOR_FULL_NAME}")
 
     if user_plan == "pro":
         col_info, col_cancel = st.columns([0.7, 0.3], vertical_alignment="center")
@@ -813,12 +835,12 @@ def render_premium_page():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"Premium active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
+        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
         return
 
     if st.session_state.get("show_card_checkout"):
-        st.markdown("### 💳 Card Checkout")
-        st.caption("Unlimited chats • 2000+ lines long code • Golden Verified Badge")
+        st.markdown("#### Card Checkout")
+        st.caption("Unlimited chats • 2000+ lines code • Golden Verified Badge")
 
         card_type = st.selectbox(
             "Select Card Type",
@@ -833,7 +855,7 @@ def render_premium_page():
         with c_cvv:
             cvv = st.text_input("CVV / CVC", placeholder="", type="password", max_chars=4)
 
-        st.caption("Demo checkout: Card number is validated with Luhn check; no card data is stored or charged.")
+        st.caption("Demo checkout: Luhn check only; no card data is stored or charged.")
 
         c_pay, c_back = st.columns(2)
         with c_pay:
@@ -842,11 +864,11 @@ def render_premium_page():
                 if not card_holder.strip():
                     st.error("Please enter the cardholder name.")
                 elif not is_valid_card_number(card_number):
-                    st.error("Invalid card number. Please enter a valid card number.")
+                    st.error("Invalid card number.")
                 elif not is_valid_expiry(expiry):
-                    st.error("Invalid expiry date. Use MM/YY format (future date).")
+                    st.error("Invalid expiry date (MM/YY).")
                 elif len(clean_cvv) not in (3, 4):
-                    st.error("Invalid CVV. Enter 3 or 4 digits.")
+                    st.error("Invalid CVV.")
                 else:
                     activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold")
                     st.session_state["show_card_checkout"] = False
@@ -859,7 +881,7 @@ def render_premium_page():
                 st.rerun()
         return
 
-    st.info("PRO সুবিধা: আনলিমিটেড চ্যাট, ২,০০০+ লাইন কোড জেনারেশন, আর acquisition অনুযায়ী Verified Badge।")
+    st.info("PRO perks: Unlimited chats, 2000+ lines code generation, and tier-based Verified Badge.")
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
         st.session_state["show_card_checkout"] = True
@@ -867,7 +889,7 @@ def render_premium_page():
 
     st.divider()
     st.markdown("**Promo Code**")
-    promo_input = st.text_input("Enter promo code", placeholder="", key="promo_code_input")
+    promo_input = st.text_input("Enter promo code", placeholder="", label_visibility="collapsed", key="promo_code_input")
     if st.button("Apply Promo Code", use_container_width=True):
         code = promo_input.strip()
         if code == PROMO_CODE_BLACK:
@@ -904,26 +926,26 @@ def open_menu_dialog():
         st.caption(user_email)
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
-    if st.button("⭐ Try Premium", type="primary", use_container_width=True):
+    if st.button("Try Premium", type="primary", use_container_width=True):
         st.session_state["active_page"] = "premium"
         st.session_state["show_premium_dialog"] = False
         st.session_state["show_card_checkout"] = False
         st.rerun()
 
-    if st.button("🚪 Logout", use_container_width=True):
+    if st.button("Logout", use_container_width=True):
         logout_user()
 
     st.divider()
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    if st.button("➕ New Chat", use_container_width=True):
+    if st.button("New Chat", use_container_width=True):
         new_id = create_new_chat(user_id, cur_chats)
         st.session_state[active_key] = new_id
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    if st.button("🗑️ Delete Current Chat", use_container_width=True):
+    if st.button("Delete Current Chat", use_container_width=True):
         del cur_chats[cur_active]
         save_all_chats(user_id, cur_chats)
         if not cur_chats:
@@ -933,7 +955,7 @@ def open_menu_dialog():
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    if st.button("🧹 Clear All History for This User", use_container_width=True):
+    if st.button("Clear All History for This User", use_container_width=True):
         st.session_state[chats_key] = {}
         save_all_chats(user_id, {})
         st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
@@ -947,7 +969,7 @@ def open_menu_dialog():
         label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
         is_current = cid == cur_active
         if st.button(
-            f"{'✅ ' if is_current else '💬 '}{label}",
+            f"{'• ' if is_current else ''}{label}",
             key=f"dialog_chat_{user_id}_{cid}",
             use_container_width=True,
         ):
@@ -966,7 +988,7 @@ def open_attach_dialog():
     if file is not None:
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("➤ Send Now", type="primary", use_container_width=True):
+            if st.button("Send Now", type="primary", use_container_width=True):
                 send_turn(
                     client,
                     system_instruction,
@@ -1000,7 +1022,7 @@ def open_voice_dialog():
     if audio is not None:
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("➤ Send Voice", type="primary", use_container_width=True):
+            if st.button("Send Voice", type="primary", use_container_width=True):
                 send_turn(
                     client,
                     system_instruction,
@@ -1037,7 +1059,7 @@ if status_toast:
     st.toast(msg, icon="✅" if kind == "success" else "ℹ️")
 
 if active_page == "premium":
-    st.markdown('<div class="hide-pill"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="hide-pill premium-mode"></div>', unsafe_allow_html=True)
     render_premium_page()
     st.stop()
 
@@ -1046,7 +1068,7 @@ _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
 
-st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME} 🤍")
+st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
 
 messages = active_chat["messages"]
 
@@ -1066,9 +1088,9 @@ if pending_att or pending_voice:
     with chip_cols[0]:
         parts_lbl = []
         if pending_att:
-            parts_lbl.append(f"📎 {pending_att['name']}")
+            parts_lbl.append(f"Attachment: {pending_att['name']}")
         if pending_voice:
-            parts_lbl.append("🎙️ Voice ready")
+            parts_lbl.append("Voice ready")
         st.caption(" | ".join(parts_lbl))
     with chip_cols[1]:
         if st.button("✕", key="clear_pending_btn", help="Remove attachment"):
