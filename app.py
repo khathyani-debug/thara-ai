@@ -46,7 +46,12 @@ st.markdown(
 
     .block-container {
         padding-top: 3.8rem !important;
-        padding-bottom: 6.8rem !important;
+        padding-bottom: 8.6rem !important;
+    }
+
+    /* Hide pill composer when on Premium page */
+    .hide-pill .st-key-pill_wrap {
+        display: none !important;
     }
 
     /* Modern Floating Three-Dot Menu Button */
@@ -168,10 +173,10 @@ st.markdown(
         font-weight: 600 !important;
     }
 
-    /* Gemini-like fixed bottom pill composer */
+    /* Gemini-like fixed bottom pill composer — slightly lifted */
     .st-key-pill_wrap {
         position: fixed !important;
-        bottom: 0.85rem !important;
+        bottom: 2.15rem !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
         width: min(760px, calc(100vw - 1.2rem)) !important;
@@ -551,6 +556,7 @@ def logout_user() -> None:
     st.session_state.pop("pending_voice", None)
     st.session_state.pop("show_premium_dialog", None)
     st.session_state.pop("show_card_checkout", None)
+    st.session_state.pop("active_page", None)
     st.session_state.pop("status_toast", None)
     st.query_params.clear()
     st.rerun()
@@ -785,28 +791,34 @@ system_instruction = (
 )
 
 
-@st.dialog("Try Premium")
-def open_try_premium_dialog():
+def render_premium_page():
+    if st.button("← Back to Chat", key="back_to_chat_btn"):
+        st.session_state["active_page"] = "chat"
+        st.session_state["show_card_checkout"] = False
+        st.rerun()
+
+    st.divider()
+    render_logo(AI_NAME)
+    st.markdown("## 👑 Thara AI Premium")
+    st.caption(f"Crafted with vision by {CREATOR_FULL_NAME} ✨")
+
     if user_plan == "pro":
-        col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
+        col_info, col_cancel = st.columns([0.7, 0.3], vertical_alignment="center")
         with col_info:
             st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
             st.caption(user_email)
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
-                st.session_state["show_premium_dialog"] = False
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"Premium is active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
+        st.success(f"Premium active ({user_badge.upper()} badge): Unlimited chats & 2000+ lines code enabled.")
         return
 
-    # Card Payment Interface (Golden Verified Badge — empty inputs with no placeholder text)
     if st.session_state.get("show_card_checkout"):
-        st.markdown("### 💳 Thara AI PRO — Card Checkout")
+        st.markdown("### 💳 Card Checkout")
         st.caption("Unlimited chats • 2000+ lines long code • Golden Verified Badge")
-        st.divider()
 
         card_type = st.selectbox(
             "Select Card Type",
@@ -821,7 +833,7 @@ def open_try_premium_dialog():
         with c_cvv:
             cvv = st.text_input("CVV / CVC", placeholder="", type="password", max_chars=4)
 
-        st.caption("ℹ️ *Demo checkout: Card number is validated with Luhn check; no card data is stored or charged.*")
+        st.caption("Demo checkout: Card number is validated with Luhn check; no card data is stored or charged.")
 
         c_pay, c_back = st.columns(2)
         with c_pay:
@@ -838,7 +850,7 @@ def open_try_premium_dialog():
                 else:
                     activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold")
                     st.session_state["show_card_checkout"] = False
-                    st.session_state["show_premium_dialog"] = False
+                    st.session_state["active_page"] = "chat"
                     st.session_state["status_toast"] = ("success", "Successfully purchased premium")
                     st.rerun()
         with c_back:
@@ -847,24 +859,25 @@ def open_try_premium_dialog():
                 st.rerun()
         return
 
-    # Main Try Premium View
-    if st.button("Purchase Premium", use_container_width=True):
+    st.info("PRO সুবিধা: আনলিমিটেড চ্যাট, ২,০০০+ লাইন কোড জেনারেশন, আর acquisition অনুযায়ী Verified Badge।")
+
+    if st.button("Purchase Premium", type="primary", use_container_width=True):
         st.session_state["show_card_checkout"] = True
         st.rerun()
 
     st.divider()
     st.markdown("**Promo Code**")
     promo_input = st.text_input("Enter promo code", placeholder="", key="promo_code_input")
-    if st.button("Apply Promo Code", type="primary", use_container_width=True):
+    if st.button("Apply Promo Code", use_container_width=True):
         code = promo_input.strip()
         if code == PROMO_CODE_BLACK:
             activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black")
-            st.session_state["show_premium_dialog"] = False
+            st.session_state["active_page"] = "chat"
             st.session_state["status_toast"] = ("success", "Successfully purchased premium")
             st.rerun()
         elif code == PROMO_CODE_BLUE:
             activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue")
-            st.session_state["show_premium_dialog"] = False
+            st.session_state["active_page"] = "chat"
             st.session_state["status_toast"] = ("success", "Successfully purchased premium")
             st.rerun()
         else:
@@ -881,7 +894,6 @@ def open_menu_dialog():
         with col_cancel:
             if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
                 cancel_pro_subscription(user_email)
-                st.session_state["show_premium_dialog"] = False
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
@@ -893,7 +905,9 @@ def open_menu_dialog():
         st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
 
     if st.button("⭐ Try Premium", type="primary", use_container_width=True):
-        st.session_state["show_premium_dialog"] = True
+        st.session_state["active_page"] = "premium"
+        st.session_state["show_premium_dialog"] = False
+        st.session_state["show_card_checkout"] = False
         st.rerun()
 
     if st.button("🚪 Logout", use_container_width=True):
@@ -906,6 +920,7 @@ def open_menu_dialog():
     if st.button("➕ New Chat", use_container_width=True):
         new_id = create_new_chat(user_id, cur_chats)
         st.session_state[active_key] = new_id
+        st.session_state["active_page"] = "chat"
         st.rerun()
 
     if st.button("🗑️ Delete Current Chat", use_container_width=True):
@@ -915,12 +930,14 @@ def open_menu_dialog():
             st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         else:
             st.session_state[active_key] = next(iter(cur_chats))
+        st.session_state["active_page"] = "chat"
         st.rerun()
 
     if st.button("🧹 Clear All History for This User", use_container_width=True):
         st.session_state[chats_key] = {}
         save_all_chats(user_id, {})
         st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
+        st.session_state["active_page"] = "chat"
         st.rerun()
 
     st.divider()
@@ -935,6 +952,7 @@ def open_menu_dialog():
             use_container_width=True,
         ):
             st.session_state[active_key] = cid
+            st.session_state["active_page"] = "chat"
             st.rerun()
 
 
@@ -1009,11 +1027,19 @@ def open_voice_dialog():
 
 # Fixed top-left three-dot menu button
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
-    st.session_state["show_premium_dialog"] = False
     open_menu_dialog()
 
-if st.session_state.get("show_premium_dialog"):
-    open_try_premium_dialog()
+active_page = st.session_state.setdefault("active_page", "chat")
+
+status_toast = st.session_state.pop("status_toast", None)
+if status_toast:
+    kind, msg = status_toast
+    st.toast(msg, icon="✅" if kind == "success" else "ℹ️")
+
+if active_page == "premium":
+    st.markdown('<div class="hide-pill"></div>', unsafe_allow_html=True)
+    render_premium_page()
+    st.stop()
 
 # Top header
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
@@ -1021,12 +1047,6 @@ with top_header:
     render_logo(AI_NAME)
 
 st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME} 🤍")
-
-status_toast = st.session_state.pop("status_toast", None)
-if status_toast:
-    kind, msg = status_toast
-    icon = "✅" if kind == "success" else "ℹ️"
-    st.toast(msg, icon=icon)
 
 messages = active_chat["messages"]
 
