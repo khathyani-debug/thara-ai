@@ -645,7 +645,7 @@ def send_turn(
     else:
         max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
 
-    models_to_try = ["gemini-3.8-flash", "gemini-3.8-flash-lite"]
+    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
     reply = None
     errors = []
     for model_name in models_to_try:
