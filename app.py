@@ -78,11 +78,18 @@ st.markdown(
     }
 
     /* Login card & Google button styling */
+    .login-heading {
+        font-size: 1.75rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        margin: 0.8rem 0 0.25rem 0;
+        line-height: 1.25;
+    }
     .login-subtitle {
-        font-size: 1rem;
+        font-size: 0.98rem;
         font-weight: 600;
-        opacity: 0.88;
-        margin: 0.35rem 0 0.9rem 0;
+        opacity: 0.85;
+        margin: 0 0 1rem 0;
     }
     .st-key-google_login_btn a,
     .st-key-google_login_btn button {
@@ -185,7 +192,7 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* Messenger alignment: User in subtle frosted box (same text size), AI boxless */
+    /* Messenger alignment: User box scales tightly with text length, AI boxless */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
@@ -198,21 +205,25 @@ st.markdown(
         padding: 0.35rem 0 !important;
         gap: 0 !important;
         width: 100% !important;
+        display: flex !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         justify-content: flex-end !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+        display: inline-block !important;
         background: rgba(148, 163, 184, 0.16) !important;
         backdrop-filter: blur(8px) !important;
         border: 1px solid rgba(148, 163, 184, 0.25) !important;
         border-radius: 16px 16px 4px 16px !important;
-        padding: 0.65rem 1rem !important;
+        padding: 0.58rem 0.95rem !important;
         margin-left: auto !important;
         margin-right: 0 !important;
         max-width: 85% !important;
+        min-width: 0 !important;
         width: fit-content !important;
+        flex: 0 1 auto !important;
         text-align: right !important;
         font-size: 1rem !important;
         font-weight: 600 !important;
@@ -220,12 +231,14 @@ st.markdown(
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p {
         text-align: right !important;
         font-size: 1rem !important;
+        margin-bottom: 0 !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
         justify-content: flex-start !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
+        display: block !important;
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
@@ -234,6 +247,7 @@ st.markdown(
         margin-left: 0 !important;
         max-width: 92% !important;
         width: auto !important;
+        flex: 0 1 auto !important;
         text-align: left !important;
         font-size: 1rem !important;
     }
@@ -244,6 +258,7 @@ st.markdown(
     [data-testid="stChatMessageContent"] ol {
         margin-bottom: 0.45rem;
         word-wrap: break-word;
+        overflow-wrap: anywhere;
         line-height: 1.62;
     }
 
@@ -995,8 +1010,10 @@ if auth_code and "google_user" not in st.session_state:
 
 if "google_user" not in st.session_state:
     render_logo(AI_NAME)
-    st.markdown('<div class="login-subtitle">Login or sign up to keep your data private and safe.</div>', unsafe_allow_html=True)
+    st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
     st.divider()
+    st.markdown('<div class="login-heading">𝙻𝚘𝚐𝚒𝚗 𝚘𝚛 𝚂𝚒𝚐𝚗 𝚞𝚙</div>', unsafe_allow_html=True)
+    st.markdown('<div class="login-subtitle">Login or sign up to keep your data private and safe.</div>', unsafe_allow_html=True)
     oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
     with st.container(key="google_login_btn"):
         st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
