@@ -27,14 +27,15 @@ PROMO_CODE_BLUE = "MAHAMAYA"
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 1200
 FREE_CODE_MAX_OUTPUT_TOKENS = 800
-# ~2000+ lines of code capacity for PRO users
-PRO_MAX_OUTPUT_TOKENS = 32768
+# High-ceiling output budget for 10,000+ line code workflows (with auto-continuation)
+PRO_MAX_OUTPUT_TOKENS = 65536
+PRO_MAX_CONTINUATIONS = 6
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
-TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3.5-flash-image"]
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
@@ -608,6 +609,7 @@ def logout_user() -> None:
     st.session_state.pop("oauth_state", None)
     st.session_state.pop("pending_attachment", None)
     st.session_state.pop("pending_voice", None)
+    st.session_state.pop("pending_turn", None)
     st.session_state.pop("show_premium_dialog", None)
     st.session_state.pop("show_card_checkout", None)
     st.session_state.pop("active_page", None)
@@ -743,14 +745,77 @@ def build_system_instruction(plan: str, settings: dict) -> str:
         f"5. **Roast Rule:** If anyone insults or disrespects '{CREATOR_FULL_NAME}', immediately roast them with a sharp, witty comeback.\n"
         f"6. **Language:** Reply in the exact same language as the user's latest message, keeping '{AI_NAME}' and '{CREATOR_FULL_NAME}' in English.\n"
         f"7. **Coding Power & Plan Tier:** Current plan tier is '{plan.upper()}'. "
-        f"If PRO: write complete, modular code up to 2000+ lines without truncation. "
+        f"If PRO: write massive, complete, modular, production-ready code (10,000+ lines if asked) without skipping sections or placeholders. "
         f"If FREE: keep answers concise without massive code blocks.\n"
         f"8. **Multimodal:** Analyze images, documents, and voice messages accurately."
     )
 
 
-def send_turn(
+def stream_gemini_reply(
     client: genai.Client,
+    system_instruction: str,
+    contents_payload: list,
+    max_tokens: int,
+    temperature: float,
+    allow_continuation: bool = False,
+):
+    last_errors = []
+    for model_name in TEXT_MODELS:
+        try:
+            full_chunks = []
+            continuation_round = 0
+            current_contents = list(contents_payload)
+
+            while True:
+                got_any = False
+                finish_reason = None
+                stream = client.models.generate_content_stream(
+                    model=model_name,
+                    contents=current_contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        max_output_tokens=max_tokens,
+                        temperature=temperature,
+                    ),
+                )
+                for chunk in stream:
+                    txt = getattr(chunk, "text", None) or ""
+                    if txt:
+                        got_any = True
+                        full_chunks.append(txt)
+                        yield txt
+                    candidates = getattr(chunk, "candidates", None) or []
+                    for c in candidates:
+                        fr = getattr(c, "finish_reason", None)
+                        if fr:
+                            finish_reason = str(fr).upper()
+
+                if not got_any:
+                    raise RuntimeError("empty stream")
+
+                if (
+                    allow_continuation
+                    and "MAX_TOKENS" in (finish_reason or "")
+                    and continuation_round < PRO_MAX_CONTINUATIONS
+                ):
+                    continuation_round += 1
+                    tail = "".join(full_chunks)[-2500:]
+                    current_contents = [
+                        "Continue the exact previous output seamlessly from where it stopped, without repeating or summarizing:\n"
+                        + tail
+                    ]
+                    continue
+                break
+
+            return
+        except Exception as e:
+            last_errors.append(f"{model_name}: {e}")
+
+    fallback_err = "Failed to get a response:\n" + "\n".join(last_errors)
+    yield fallback_err
+
+
+def enqueue_user_turn(
     user_id: str,
     plan: str,
     media_dir: str,
@@ -760,7 +825,7 @@ def send_turn(
     settings: dict,
     attachment: dict | None = None,
     voice: dict | None = None,
-) -> None:
+) -> bool:
     if plan != "pro":
         used = get_daily_usage(user_id)
         if used >= FREE_DAILY_MSG_LIMIT:
@@ -768,7 +833,7 @@ def send_turn(
                 f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached. "
                 "Open Menu (⋮) → Try Premium to purchase or enter a promo code."
             )
-            return
+            return False
 
     auto_save = bool(settings.get("auto_save_history", True))
     messages = active_chat["messages"]
@@ -814,81 +879,13 @@ def send_turn(
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, chats, auto_save=auto_save)
 
-    image_mode = settings.get("image_mode", "Auto")
-    want_edit = (image_mode == "Pro Edit") or (
-        image_mode == "Auto" and (image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(messages[:-1]) is not None))
-    )
-    want_create = (image_mode == "Create") or (
-        image_mode == "Auto" and not want_edit and is_image_create_request(clean_text)
-    )
-
-    if want_edit or want_create:
-        src_img = image_path or find_latest_image_path(messages[:-1])
-        out_img, note = generate_or_edit_image(
-            client,
-            media_dir,
-            clean_text or "Enhance this image professionally",
-            source_image_path=src_img,
-            is_edit=want_edit and src_img is not None,
-        )
-        if plan != "pro":
-            increment_daily_usage(user_id)
-        assistant_msg = {"role": "assistant", "content": note}
-        if out_img:
-            assistant_msg["image_path"] = out_img
-        messages.append(assistant_msg)
-        active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-        save_all_chats(user_id, chats, auto_save=auto_save)
-        return
-
-    system_instruction = build_system_instruction(plan, settings)
-    recent_messages = messages[-14:] if plan == "pro" else messages[-6:]
-    history_lines = [
-        f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
-        for m in recent_messages[:-1]
-    ]
-    contents_payload = []
-    if history_lines:
-        contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
-    contents_payload.append(f"Current user message: {clean_text}")
-    contents_payload.extend(gemini_parts)
-
-    if plan == "pro":
-        max_tokens = PRO_MAX_OUTPUT_TOKENS
-    else:
-        max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
-
-    temp_val = float(settings.get("temperature", 0.8))
-    reply = None
-    errors = []
-    for model_name in TEXT_MODELS:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=contents_payload,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    max_output_tokens=max_tokens,
-                    temperature=temp_val,
-                ),
-            )
-            text = (getattr(response, "text", None) or "").strip()
-            if text:
-                reply = text
-                break
-            errors.append(f"{model_name}: empty response")
-        except Exception as e:
-            errors.append(f"{model_name}: {e}")
-
-    if reply is None:
-        reply = "Failed to get a response:\n" + "\n".join(errors)
-
-    if plan != "pro":
-        increment_daily_usage(user_id)
-
-    messages.append({"role": "assistant", "content": reply})
-    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
-    save_all_chats(user_id, chats, auto_save=auto_save)
+    st.session_state["pending_turn"] = {
+        "chat_id": st.session_state[f"active_chat_{user_id}"],
+        "clean_text": clean_text,
+        "image_path": image_path,
+        "gemini_parts": gemini_parts,
+    }
+    return True
 
 
 # --- Google OAuth Gate ---
@@ -1001,12 +998,12 @@ def render_premium_page():
                 st.session_state["show_card_checkout"] = False
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats, 2000+ lines code & Image Studio enabled.")
+        st.success(f"PRO active ({user_badge.upper()} badge): Unlimited chats, 10,000+ lines code & Image Studio enabled.")
         return
 
     if st.session_state.get("show_card_checkout"):
         st.markdown("#### Card Checkout")
-        st.caption("Unlimited chats • 2000+ lines code • Golden Verified Badge")
+        st.caption("Unlimited chats • 10,000+ lines code • Golden Verified Badge")
 
         card_type = st.selectbox(
             "Select Card Type",
@@ -1047,7 +1044,7 @@ def render_premium_page():
                 st.rerun()
         return
 
-    st.info("PRO perks: Unlimited chats, 2000+ lines code, AI Image Studio, and tier-based Verified Badge.")
+    st.info("PRO perks: Unlimited chats, 10,000+ lines code, AI Image Studio, and tier-based Verified Badge.")
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
         st.session_state["show_card_checkout"] = True
@@ -1114,7 +1111,7 @@ def render_settings_page():
 
     st.divider()
     if user_plan == "pro":
-        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)** • Output limit: **32,768 tokens**")
+        st.caption(f"Plan: **PRO ({user_badge.upper()} verified)** • Output limit: **65,536 tokens + Auto-continue**")
     else:
         used_today = get_daily_usage(user_id)
         st.caption(f"Plan: **FREE** • Today's usage: **{used_today}/{FREE_DAILY_MSG_LIMIT}**")
@@ -1226,8 +1223,7 @@ def open_attach_dialog():
         c1, c2 = st.columns(2)
         with c1:
             if st.button("Send Now", type="primary", use_container_width=True):
-                send_turn(
-                    client,
+                if enqueue_user_turn(
                     user_id,
                     user_plan,
                     media_dir,
@@ -1240,8 +1236,8 @@ def open_attach_dialog():
                         "mime": file.type or "application/octet-stream",
                         "bytes": file.getvalue(),
                     },
-                )
-                st.rerun()
+                ):
+                    st.rerun()
         with c2:
             if st.button("Attach Only", use_container_width=True):
                 st.session_state["pending_attachment"] = {
@@ -1260,8 +1256,7 @@ def open_voice_dialog():
         c1, c2 = st.columns(2)
         with c1:
             if st.button("Send Voice", type="primary", use_container_width=True):
-                send_turn(
-                    client,
+                if enqueue_user_turn(
                     user_id,
                     user_plan,
                     media_dir,
@@ -1273,8 +1268,8 @@ def open_voice_dialog():
                         "mime": audio.type or "audio/wav",
                         "bytes": audio.getvalue(),
                     },
-                )
-                st.rerun()
+                ):
+                    st.rerun()
         with c2:
             if st.button("Attach Only", use_container_width=True):
                 st.session_state["pending_voice"] = {
@@ -1323,6 +1318,79 @@ for msg in messages:
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
             st.image(msg["image_path"], use_container_width=True)
 
+# Stream pending AI reply right after user's message is already visible
+pending_turn = st.session_state.get("pending_turn")
+if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
+    clean_text = pending_turn.get("clean_text", "")
+    image_path = pending_turn.get("image_path")
+    gemini_parts = pending_turn.get("gemini_parts", [])
+    auto_save = bool(user_settings.get("auto_save_history", True))
+
+    image_mode = user_settings.get("image_mode", "Auto")
+    prev_messages = messages[:-1]
+    want_edit = (image_mode == "Pro Edit") or (
+        image_mode == "Auto"
+        and (image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None))
+    )
+    want_create = (image_mode == "Create") or (
+        image_mode == "Auto" and not want_edit and is_image_create_request(clean_text)
+    )
+
+    with st.chat_message("assistant"):
+        if want_edit or want_create:
+            src_img = image_path or find_latest_image_path(prev_messages)
+            with st.spinner("Generating / editing image..."):
+                out_img, note = generate_or_edit_image(
+                    client,
+                    media_dir,
+                    clean_text or "Enhance this image professionally",
+                    source_image_path=src_img,
+                    is_edit=want_edit and src_img is not None,
+                )
+            st.markdown(note)
+            if out_img:
+                st.image(out_img, use_container_width=True)
+            assistant_msg = {"role": "assistant", "content": note}
+            if out_img:
+                assistant_msg["image_path"] = out_img
+            messages.append(assistant_msg)
+        else:
+            recent_messages = messages[-12:] if user_plan == "pro" else messages[-6:]
+            history_lines = [
+                f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}"
+                for m in recent_messages[:-1]
+            ]
+            contents_payload = []
+            if history_lines:
+                contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
+            contents_payload.append(f"Current user message: {clean_text}")
+            contents_payload.extend(gemini_parts)
+
+            if user_plan == "pro":
+                max_tokens = PRO_MAX_OUTPUT_TOKENS
+            else:
+                max_tokens = FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS
+
+            final_text = st.write_stream(
+                stream_gemini_reply(
+                    client=client,
+                    system_instruction=system_instruction,
+                    contents_payload=contents_payload,
+                    max_tokens=max_tokens,
+                    temperature=float(user_settings.get("temperature", 0.8)),
+                    allow_continuation=(user_plan == "pro" and is_long_code_request(clean_text)),
+                )
+            )
+            reply_text = (final_text or "").strip() if isinstance(final_text, str) else ""
+            messages.append({"role": "assistant", "content": reply_text or "No response received."})
+
+    if user_plan != "pro":
+        increment_daily_usage(user_id)
+    active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+    save_all_chats(user_id, st.session_state[chats_key], auto_save=auto_save)
+    st.session_state.pop("pending_turn", None)
+    st.rerun()
+
 pending_att = st.session_state.get("pending_attachment")
 pending_voice = st.session_state.get("pending_voice")
 if pending_att or pending_voice:
@@ -1366,8 +1434,7 @@ with st.container(key="pill_wrap"):
             open_voice_dialog()
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
-    send_turn(
-        client,
+    if enqueue_user_turn(
         user_id,
         user_plan,
         media_dir,
@@ -1377,8 +1444,8 @@ if submitted and (typed_text.strip() or pending_att or pending_voice):
         user_settings,
         attachment=pending_att,
         voice=pending_voice,
-    )
-    st.session_state.pop("pending_attachment", None)
-    st.session_state.pop("pending_voice", None)
-    st.session_state[f"msg_counter_{active_key}"] = msg_counter + 1
-    st.rerun()
+    ):
+        st.session_state.pop("pending_attachment", None)
+        st.session_state.pop("pending_voice", None)
+        st.session_state[f"msg_counter_{active_key}"] = msg_counter + 1
+        st.rerun()
