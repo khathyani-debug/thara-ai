@@ -386,39 +386,6 @@ st.markdown(
 )
 
 
-def get_card_logo_svg(card_type: str) -> str:
-    if card_type == "Visa":
-        return (
-            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
-            '<rect width="36" height="22" rx="4" fill="#1a1f71"/>'
-            '<text x="18" y="15" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="sans-serif">VISA</text>'
-            "</svg>"
-        )
-    if card_type == "Mastercard":
-        return (
-            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
-            '<rect width="36" height="22" rx="4" fill="#111827"/>'
-            '<circle cx="14" cy="11" r="6" fill="#eb001b"/>'
-            '<circle cx="22" cy="11" r="6" fill="#f79e1b" fill-opacity="0.88"/>'
-            "</svg>"
-        )
-    if card_type == "Credit Card":
-        return (
-            '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
-            '<rect width="36" height="22" rx="4" fill="#0f766e"/>'
-            '<rect x="4" y="6" width="28" height="3" fill="#99f6e4"/>'
-            '<rect x="6" y="13" width="10" height="3" rx="1" fill="#ffffff"/>'
-            "</svg>"
-        )
-    return (
-        '<svg width="28" height="18" viewBox="0 0 36 22" aria-hidden="true">'
-        '<rect width="36" height="22" rx="4" fill="#1d4ed8"/>'
-        '<rect x="4" y="6" width="28" height="3" fill="#bfdbfe"/>'
-        '<rect x="6" y="13" width="12" height="3" rx="1" fill="#ffffff"/>'
-        "</svg>"
-    )
-
-
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Dark":
         st.markdown(
@@ -500,6 +467,21 @@ def get_oauth_config() -> dict:
         "client_secret": str(cfg.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET", "")).strip(),
         "redirect_uri": str(cfg.get("redirect_uri") or os.getenv("GOOGLE_REDIRECT_URI", "")).strip().rstrip("/"),
     }
+
+
+def get_admin_emails() -> set[str]:
+    try:
+        raw = st.secrets.get("admin_emails", [])
+        if isinstance(raw, str):
+            return {e.strip().lower() for e in raw.split(",") if e.strip()}
+        return {str(e).strip().lower() for e in raw if str(e).strip()}
+    except Exception:
+        return set()
+
+
+def is_admin_user(email: str) -> bool:
+    normalized = (email or "").strip().lower()
+    return bool(normalized) and normalized in get_admin_emails()
 
 
 def get_subscriptions_file() -> str:
@@ -585,17 +567,7 @@ def cancel_pro_subscription(email: str) -> None:
 
 def is_valid_card_number(card_num: str) -> bool:
     digits = re.sub(r"\D", "", card_num or "")
-    if len(digits) < 13 or len(digits) > 19:
-        return False
-    total = 0
-    for i, d in enumerate(digits[::-1]):
-        n = int(d)
-        if i % 2 == 1:
-            n *= 2
-            if n > 9:
-                n -= 9
-        total += n
-    return total % 10 == 0
+    return 13 <= len(digits) <= 19
 
 
 def is_valid_expiry(expiry: str) -> bool:
@@ -743,6 +715,63 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
         "full_name": full_name,
         "picture": str(info.get("picture") or "").strip(),
     }
+
+
+def record_login_event(user_info: dict) -> None:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    log_path = os.path.join(USAGE_DIR, "login_logs.json")
+    logs = []
+    if os.path.exists(log_path):
+        try:
+            with open(log_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    logs = data
+        except Exception:
+            logs = []
+
+    email = (user_info.get("email") or "").strip().lower()
+    logs.append({
+        "user_key": email_to_google_key(email),
+        "email": email,
+        "full_name": user_info.get("full_name", ""),
+        "logged_in_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    })
+
+    try:
+        with open(log_path, "w", encoding="utf-8") as f:
+            json.dump(logs, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def render_admin_stats(current_user_email: str) -> None:
+    if not is_admin_user(current_user_email):
+        return
+
+    log_path = os.path.join(USAGE_DIR, "login_logs.json")
+    logs = []
+    if os.path.exists(log_path):
+        try:
+            with open(log_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    logs = data
+        except Exception:
+            logs = []
+
+    unique_users = {item.get("email") for item in logs if item.get("email")}
+    st.divider()
+    st.markdown("### 📊 Admin Analytics")
+    c1, c2 = st.columns(2)
+    c1.metric("Total Unique Users", len(unique_users))
+    c2.metric("Total Logins", len(logs))
+
+    if logs:
+        for item in reversed(logs[-30:]):
+            st.caption(f"{item.get('full_name')} ({item.get('email')}) — {item.get('logged_in_at')}")
+    else:
+        st.caption("No logins recorded yet.")
 
 
 def logout_user() -> None:
@@ -1001,6 +1030,7 @@ if auth_code and "google_user" not in st.session_state:
             with st.spinner("Collecting your Google profile & entering Thara AI..."):
                 user_info = exchange_code_for_user(oauth_cfg, auth_code)
             st.session_state["google_user"] = user_info
+            record_login_event(user_info)
             st.session_state.pop("oauth_state", None)
             st.query_params.clear()
             st.rerun()
@@ -1184,6 +1214,8 @@ def render_settings_page():
         user_settings["theme"] = selected_theme
         st.session_state["status_toast"] = ("success", "Theme updated")
         st.rerun()
+
+    render_admin_stats(user_email)
 
 
 @st.dialog("Menu & Chat History")
