@@ -85,12 +85,6 @@ st.markdown(
         font-weight: 700 !important;
     }
 
-    .card-logo-strip {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin: 0.35rem 0 0.85rem 0;
-    }
     .card-logo-pill {
         display: inline-flex;
         align-items: center;
@@ -150,7 +144,7 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* Remove chat avatars and boxes so text flows in long lines */
+    /* Messenger-style left/right alignment WITHOUT boxes */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
@@ -162,27 +156,56 @@ st.markdown(
         box-shadow: none !important;
         padding: 0.35rem 0 !important;
         gap: 0 !important;
+        width: 100% !important;
     }
-    [data-testid="stChatMessageContent"] {
+
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+        justify-content: flex-end !important;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
-        margin: 0 !important;
-        max-width: 100% !important;
-        width: 100% !important;
+        margin-left: auto !important;
+        margin-right: 0 !important;
+        max-width: 80% !important;
+        width: auto !important;
+        text-align: right !important;
+        font-weight: 600 !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p {
-        font-weight: 600;
+        text-align: right !important;
     }
+
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
+        justify-content: flex-start !important;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin-right: auto !important;
+        margin-left: 0 !important;
+        max-width: 90% !important;
+        width: auto !important;
+        text-align: left !important;
+    }
+
     [data-testid="stChatMessageContent"] p,
     [data-testid="stChatMessageContent"] pre,
     [data-testid="stChatMessageContent"] ul,
     [data-testid="stChatMessageContent"] ol {
         margin-bottom: 0.45rem;
-        text-align: left;
         word-wrap: break-word;
         line-height: 1.6;
+    }
+
+    @media (max-width: 600px) {
+        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
+            max-width: 96% !important;
+        }
     }
 
     .pro-name-row {
@@ -323,14 +346,6 @@ def get_card_logo_svg(card_type: str) -> str:
         '<rect x="6" y="13" width="12" height="3" rx="1" fill="#ffffff"/>'
         "</svg>"
     )
-
-
-def render_card_logos_strip() -> str:
-    items = "".join(
-        f'<span class="card-logo-pill">{get_card_logo_svg(ct)}<span>{ct}</span></span>'
-        for ct in CARD_OPTIONS
-    )
-    return f'<div class="card-logo-strip">{items}</div>'
 
 
 def apply_theme_css(theme_mode: str) -> None:
@@ -755,11 +770,11 @@ def generate_or_edit_image(
 def build_system_instruction(plan: str) -> str:
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
-        f"1. **Tone Mirroring:** Mirror the user's exact tone and formality. Do NOT default to close-friend or Grok banter unless the user explicitly initiates a casual/close-friend vibe.\n"
-        f"2. **Creator Mention Rule:** NEVER mention your creator's name in greetings (like 'Hello', 'Hi') or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when the user explicitly asks who created, built, or developed you.\n"
-        f"3. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
-        f"4. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
-        f"5. **Language:** Reply in the same language as the user's latest message.\n"
+        f"1. **Strict Language Matching & Zero Typos:** Always reply in the EXACT same language and script as the user's latest message (e.g., English for English, Bangla for Bangla, Hindi for Hindi, etc.). Never force Bangla if the user writes in another language. Proofread your response carefully to avoid spelling, grammar, or typo mistakes.\n"
+        f"2. **Tone Mirroring:** Mirror the user's exact tone and formality. Do NOT default to close-friend or Grok banter unless the user explicitly initiates a casual/close-friend vibe.\n"
+        f"3. **Creator Mention Rule:** NEVER mention your creator's name in greetings (like 'Hello', 'Hi') or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when the user explicitly asks who created, built, or developed you.\n"
+        f"4. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
+        f"5. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
         f"6. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (10,000+ lines if requested) without placeholders."
     )
 
@@ -982,14 +997,9 @@ def render_checkout_page():
 
     st.markdown("### 💳 Purchase Premium")
     st.caption("Select duration and card details")
-    st.markdown(render_card_logos_strip(), unsafe_allow_html=True)
 
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
     card_type = st.selectbox("Card Type", CARD_OPTIONS)
-    st.markdown(
-        f'<div class="card-logo-pill" style="margin-bottom:0.6rem;">{get_card_logo_svg(card_type)}<span>Selected: {card_type}</span></div>',
-        unsafe_allow_html=True,
-    )
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
     card_number = st.text_input("Card Number", placeholder="", max_chars=23)
 
@@ -1013,7 +1023,7 @@ def render_checkout_page():
             days = CARD_PLAN_DURATIONS[duration_label]
             activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "PRO activated")
+            st.session_state["status_toast"] = ("success", "Payment successfully")
             st.rerun()
 
 
@@ -1034,7 +1044,6 @@ def render_premium_page():
                 cancel_pro_subscription(user_email)
                 st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
                 st.rerun()
-        st.success(f"PRO active ({user_badge.upper()} verified)")
         return
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
@@ -1054,12 +1063,12 @@ def render_premium_page():
         if code == PROMO_CODE_BLACK:
             activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "PRO activated")
+            st.session_state["status_toast"] = ("success", "Payment successfully")
             st.rerun()
         elif code == PROMO_CODE_BLUE:
             activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "PRO activated")
+            st.session_state["status_toast"] = ("success", "Payment successfully")
             st.rerun()
         else:
             st.error("Invalid promo code.")
