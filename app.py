@@ -38,13 +38,20 @@ CARD_PLAN_DURATIONS = {
     "1 Year": 365,
 }
 
+ADMIN_PRO_PRESETS = {
+    "7 Days": (7, "gold"),
+    "15 Days": (15, "black"),
+    "30 Days": (30, "blue"),
+    "1 Year": (365, "gold"),
+}
+
 CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
 
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 1200
 FREE_CODE_MAX_OUTPUT_TOKENS = 800
 PRO_MAX_OUTPUT_TOKENS = 65536
-PRO_MAX_CONTINUATIONS = 6
+PRO_MAX_CONTINUATIONS = 25
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -81,7 +88,6 @@ st.markdown(
         margin-bottom: 0.55rem !important;
     }
 
-    /* Login card & Google button styling */
     .login-heading {
         font-size: 1.75rem;
         font-weight: 800;
@@ -113,7 +119,6 @@ st.markdown(
         box-shadow: 0 12px 26px rgba(37, 99, 235, 0.45) !important;
     }
 
-    /* Bold inputs, labels, and selectboxes inside Checkout page */
     .checkout-page label,
     .checkout-page [data-testid="stWidgetLabel"] p,
     .checkout-page input,
@@ -146,7 +151,6 @@ st.markdown(
         transition: all 0.2s ease !important;
     }
 
-    /* Stylish menu dialog buttons */
     [data-testid="stDialog"] button {
         border-radius: 12px !important;
         font-weight: 700 !important;
@@ -173,7 +177,6 @@ st.markdown(
         box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
 
-    /* Apply Promo Code glows red ONLY when enabled */
     .st-key-apply_promo_btn button:not(:disabled) {
         background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
         color: #ffffff !important;
@@ -185,7 +188,6 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* Messenger alignment: User box scales tightly with text length, AI boxless */
     [data-testid="stChatMessageAvatarUser"],
     [data-testid="stChatMessageAvatarAssistant"] {
         display: none !important;
@@ -488,6 +490,50 @@ def is_admin_user(email: str) -> bool:
     return bool(normalized) and normalized in get_admin_emails()
 
 
+def get_blocked_users_file() -> str:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    return os.path.join(USAGE_DIR, "blocked_users.json")
+
+
+def load_blocked_users() -> dict:
+    path = get_blocked_users_file()
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def is_user_blocked(email: str) -> bool:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return False
+    entry = load_blocked_users().get(normalized)
+    return isinstance(entry, dict) and bool(entry.get("blocked", False))
+
+
+def set_user_blocked(email: str, blocked: bool, reason: str = "Blocked by admin") -> None:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return
+    path = get_blocked_users_file()
+    blocked_map = load_blocked_users()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    blocked_map[normalized] = {
+        "blocked": bool(blocked),
+        "reason": reason if blocked else "",
+        "updated_at": now_str,
+    }
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(blocked_map, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
 def get_subscriptions_file() -> str:
     os.makedirs(USAGE_DIR, exist_ok=True)
     return os.path.join(USAGE_DIR, "subscriptions.json")
@@ -764,16 +810,48 @@ def render_admin_stats(current_user_email: str) -> None:
 
     logs = load_login_logs()
     subs = load_subscriptions()
+    blocked_map = load_blocked_users()
 
-    unique_users = {item.get("email") for item in logs if item.get("email")}
+    user_stats: dict[str, dict] = {}
+    for row in logs:
+        email = (row.get("email") or "").strip().lower()
+        if not email:
+            continue
+        info = user_stats.setdefault(
+            email,
+            {
+                "email": email,
+                "full_name": row.get("full_name") or email,
+                "logins": 0,
+                "last_login": row.get("logged_in_at", ""),
+            },
+        )
+        info["logins"] += 1
+        if row.get("logged_in_at", "") >= info["last_login"]:
+            info["last_login"] = row.get("logged_in_at", "")
+            if row.get("full_name"):
+                info["full_name"] = row.get("full_name")
+
+    for email in subs.keys():
+        norm = (email or "").strip().lower()
+        if norm:
+            user_stats.setdefault(norm, {"email": norm, "full_name": norm, "logins": 0, "last_login": "-"})
+
+    for email in blocked_map.keys():
+        norm = (email or "").strip().lower()
+        if norm:
+            user_stats.setdefault(norm, {"email": norm, "full_name": norm, "logins": 0, "last_login": "-"})
+
     pro_count = sum(1 for v in subs.values() if isinstance(v, dict) and v.get("plan") == "pro")
+    blocked_count = sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked"))
 
     st.divider()
     st.markdown("### 📊 Admin Analytics")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Unique Users", len(unique_users))
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Unique Users", len(user_stats))
     c2.metric("Total Logins", len(logs))
     c3.metric("Active PRO", pro_count)
+    c4.metric("Blocked", blocked_count)
 
     if logs:
         csv_buf = io.StringIO()
@@ -793,10 +871,78 @@ def render_admin_stats(current_user_email: str) -> None:
             mime="text/csv",
             use_container_width=True,
         )
-        for item in reversed(logs[-30:]):
-            st.caption(f"{item.get('full_name')} ({item.get('email')}) — {item.get('logged_in_at')}")
-    else:
-        st.caption("No logins recorded yet.")
+
+    st.markdown("#### 👥 User Controls")
+    search_query = st.text_input("Search user by email or name", placeholder="", key="admin_user_search")
+    filter_mode = st.selectbox("Filter", ["All", "PRO", "FREE", "Blocked"], key="admin_user_filter")
+
+    if not user_stats:
+        st.caption("No users recorded yet.")
+        return
+
+    filtered_users = []
+    q = (search_query or "").strip().lower()
+    for email, info in sorted(user_stats.items(), key=lambda x: x[1]["last_login"], reverse=True):
+        sub = get_user_subscription(email)
+        is_pro = sub["plan"] == "pro"
+        is_blocked = is_user_blocked(email)
+
+        if q and q not in email.lower() and q not in str(info["full_name"]).lower():
+            continue
+        if filter_mode == "PRO" and not is_pro:
+            continue
+        if filter_mode == "FREE" and is_pro:
+            continue
+        if filter_mode == "Blocked" and not is_blocked:
+            continue
+        filtered_users.append((email, info, is_pro, is_blocked))
+
+    if not filtered_users:
+        st.caption("No matching users.")
+        return
+
+    for idx, (email, info, is_pro, is_blocked) in enumerate(filtered_users):
+        is_self_admin = is_admin_user(email)
+        with st.container(border=True):
+            status_tag = "🚫 Blocked" if is_blocked else ("👑 PRO" if is_pro else "FREE")
+            st.markdown(f"**{info['full_name']}** • `{status_tag}`")
+            st.caption(f"{email} • Logins: {info['logins']} • Last: {info['last_login']}")
+
+            r1, r2, r3 = st.columns([0.34, 0.36, 0.30], vertical_alignment="center")
+            with r1:
+                if is_self_admin:
+                    st.caption("Admin")
+                elif is_blocked:
+                    if st.button("Unblock", key=f"admin_unblock_{idx}_{email}", use_container_width=True):
+                        set_user_blocked(email, False)
+                        st.session_state["status_toast"] = ("info", f"Unblocked {email}")
+                        st.rerun()
+                else:
+                    if st.button("Block", key=f"admin_block_{idx}_{email}", use_container_width=True):
+                        set_user_blocked(email, True)
+                        st.session_state["status_toast"] = ("info", f"Blocked {email}")
+                        st.rerun()
+
+            with r2:
+                chosen_duration = st.selectbox(
+                    "Duration",
+                    list(ADMIN_PRO_PRESETS.keys()),
+                    key=f"admin_pro_dur_{idx}_{email}",
+                    label_visibility="collapsed",
+                )
+
+            with r3:
+                if st.button("Give PRO", key=f"admin_give_pro_{idx}_{email}", type="primary", use_container_width=True):
+                    days, badge = ADMIN_PRO_PRESETS[chosen_duration]
+                    activate_pro_subscription(email, "ADMIN-GRANT", badge, days, chosen_duration)
+                    st.session_state["status_toast"] = ("success", f"Gave {chosen_duration} PRO to {email}")
+                    st.rerun()
+
+            if is_pro:
+                if st.button("Cancel PRO", key=f"admin_cancel_pro_{idx}_{email}", use_container_width=True):
+                    cancel_pro_subscription(email)
+                    st.session_state["status_toast"] = ("info", f"PRO cancelled for {email}")
+                    st.rerun()
 
 
 def logout_user() -> None:
@@ -899,12 +1045,13 @@ def generate_or_edit_image(
 def build_system_instruction(plan: str) -> str:
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
-        f"1. **Strict Language Matching & Zero Typos:** Always reply in the EXACT same language and script as the user's latest message (e.g., English for English, Bangla for Bangla, Hindi for Hindi, etc.). Never force Bangla if the user writes in another language. Proofread your response carefully to avoid spelling, grammar, or typo mistakes.\n"
-        f"2. **Tone Mirroring:** Mirror the user's exact tone and formality. Do NOT default to close-friend or Grok banter unless the user explicitly initiates a casual/close-friend vibe.\n"
-        f"3. **Creator Mention Rule:** NEVER mention your creator's name in greetings (like 'Hello', 'Hi') or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when the user explicitly asks who created, built, or developed you.\n"
-        f"4. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
-        f"5. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
-        f"6. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (10,000+ lines if requested) without placeholders."
+        f"1. **Strict Language Matching & Zero Typos:** Always reply in the EXACT same language and script as the user's latest message.\n"
+        f"2. **Tone:** Direct, sharp, witty, and unpretentious—similar to Grok's conversational edge—while staying safe and refusing explicit sexual/adult requests.\n"
+        f"3. **Natural Emoji Usage:** Use emojis occasionally and naturally when they fit the mood, highlight a point, or keep a conversational reply engaging (typically 0–2 per short reply, a few more in casual lists). Do NOT stuff emojis into every sentence, formal explanations, or inside code blocks.\n"
+        f"4. **Creator Mention Rule:** NEVER mention your creator's name in greetings or casual replies. Only state that your creator is '{CREATOR_FULL_NAME}' (an individual developer, never a company) when explicitly asked.\n"
+        f"5. **Roast Rule:** Only if someone insults or disrespects '{CREATOR_FULL_NAME}', roast them sharply.\n"
+        f"6. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
+        f"7. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code (50,000+ lines across files or modules when requested) without placeholders."
     )
 
 
@@ -1076,11 +1223,19 @@ if "google_user" not in st.session_state:
     st.stop()
 
 google_user = st.session_state["google_user"]
+user_email = (google_user.get("email") or "").strip().lower()
+
+if is_user_blocked(user_email) and not is_admin_user(user_email):
+    render_logo(AI_NAME)
+    st.error("🚫 Your account has been blocked by the administrator. You can no longer use Thara AI.")
+    if st.button("Logout", use_container_width=True):
+        logout_user()
+    st.stop()
+
 if not st.session_state.get("login_logged"):
     record_login_event(google_user)
     st.session_state["login_logged"] = True
 
-user_email = google_user["email"]
 user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
 
