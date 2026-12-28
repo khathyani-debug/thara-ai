@@ -128,88 +128,50 @@ st.markdown(
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
     }
 
-    /* Gemini-like clean menu dialog while keeping original actions */
+    /* Clean dialog without stretched list buttons */
     [data-testid="stDialog"] > div > div {
-        border-radius: 28px !important;
-        padding: 0.75rem 0.65rem 1rem 0.65rem !important;
-        background: #ffffff !important;
-        color: #111827 !important;
-        box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
+        border-radius: 24px !important;
+        padding: 0.65rem 0.6rem 0.95rem 0.6rem !important;
     }
-    [data-testid="stDialog"] [data-testid="stDialogHeader"] {
-        padding-bottom: 0.15rem !important;
-    }
-    .gemini-menu-brand {
-        font-size: 1.45rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
+    .menu-brand-title {
+        font-size: 1.4rem;
+        font-weight: 800;
         margin: 0;
-        color: #111827;
     }
-    .gemini-menu-meta {
+    .menu-user-sub {
         font-size: 0.88rem;
-        color: #6b7280;
-        margin: 0.15rem 0 0.75rem 0;
+        opacity: 0.72;
+        margin: 0.15rem 0 0.6rem 0;
     }
-    .gemini-section-label {
+    .menu-section-title {
         font-size: 0.9rem;
-        font-weight: 600;
-        color: #4b5563;
-        margin: 0.5rem 0 0.35rem 0;
+        font-weight: 700;
+        opacity: 0.78;
+        margin: 0.45rem 0 0.3rem 0;
     }
-    [data-testid="stDialog"] .st-key-gemini_chat_list button {
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
+    [data-testid="stDialog"] .st-key-menu_chats_box button {
+        min-height: 2.35rem !important;
+        height: auto !important;
+        padding: 0.45rem 0.75rem !important;
+        border-radius: 12px !important;
+        margin-bottom: 0.28rem !important;
         text-align: left !important;
         justify-content: flex-start !important;
-        padding: 0.62rem 0.85rem !important;
-        border-radius: 16px !important;
-        font-weight: 500 !important;
-        color: #1f2937 !important;
-    }
-    [data-testid="stDialog"] .st-key-gemini_chat_list button:hover {
-        background: #f1f5f9 !important;
-    }
-    .gemini-footer-row {
-        margin-top: 0.5rem;
-    }
-    .gemini-footer-row [data-testid="stHorizontalBlock"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        gap: 0.5rem !important;
-    }
-    .gemini-footer-row [data-testid="stColumn"] {
-        min-width: 0 !important;
-    }
-    .st-key-menu_settings_icon button {
-        width: 2.9rem !important;
-        height: 2.9rem !important;
-        border-radius: 999px !important;
-        background: #f1f5f9 !important;
-        color: #111827 !important;
-        border: none !important;
-        padding: 0 !important;
+        font-weight: 600 !important;
     }
     .st-key-menu_upgrade_btn button {
         border-radius: 999px !important;
-        height: 2.9rem !important;
-        background: #f1f5f9 !important;
-        color: #111827 !important;
+        background: #eef2f6 !important;
+        color: #0f172a !important;
         border: none !important;
         font-weight: 700 !important;
-        white-space: nowrap !important;
     }
     .st-key-menu_chat_btn button {
         border-radius: 999px !important;
-        height: 2.9rem !important;
         background: #1a73e8 !important;
         color: #ffffff !important;
         border: none !important;
         font-weight: 700 !important;
-        white-space: nowrap !important;
     }
 
     .st-key-back_to_chat_btn button {
@@ -384,11 +346,6 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
-            [data-testid="stDialog"] > div > div { background: #16181d !important; color: #f3f4f6 !important; }
-            .gemini-menu-brand { color: #f9fafb !important; }
-            [data-testid="stDialog"] .st-key-gemini_chat_list button { color: #e5e7eb !important; }
-            [data-testid="stDialog"] .st-key-gemini_chat_list button:hover { background: #242832 !important; }
-            .st-key-menu_settings_icon button,
             .st-key-menu_upgrade_btn button { background: #262930 !important; color: #f3f4f6 !important; }
             </style>
             """,
@@ -552,7 +509,7 @@ def get_admin_emails() -> set[str]:
 
 def is_admin_user(email: str) -> bool:
     normalized = (email or "").strip().lower()
-    return normalized == ADMIN_SUPPORT_EMAIL.lower() or normalized in get_admin_emails()
+    return bool(normalized) and normalized in get_admin_emails()
 
 
 def get_blocked_users_file() -> str:
@@ -576,21 +533,6 @@ def is_user_blocked(email: str) -> bool:
     normalized = (email or "").strip().lower()
     entry = load_blocked_users().get(normalized)
     return isinstance(entry, dict) and bool(entry.get("blocked", False))
-
-
-def set_user_blocked(email: str, blocked: bool, reason: str = "Blocked by admin") -> None:
-    normalized = (email or "").strip().lower()
-    if not normalized:
-        return
-    path = get_blocked_users_file()
-    blocked_map = load_blocked_users()
-    blocked_map[normalized] = {
-        "blocked": bool(blocked),
-        "reason": reason if blocked else "",
-        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-    }
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(blocked_map, f, ensure_ascii=False, indent=2)
 
 
 def get_bug_reports_file() -> str:
@@ -677,12 +619,6 @@ def get_user_subscription(email: str) -> dict:
         badge = entry.get("badge") or "black"
         return {"plan": "pro", "badge": badge, "expired": False}
     return {"plan": "free", "badge": "black", "expired": False}
-
-
-def get_effective_plan(email: str, sub_info: dict) -> str:
-    if is_admin_user(email):
-        return "pro"
-    return sub_info.get("plan", "free")
 
 
 def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
@@ -1077,12 +1013,7 @@ def generate_or_edit_image(
     return None, "Image generation/editing failed."
 
 
-def build_system_instruction(
-    plan: str,
-    user_style: str = "banglish",
-    is_creator_admin: bool = False,
-    user_name: str = "",
-) -> str:
+def build_system_instruction(plan: str, user_style: str = "banglish") -> str:
     style_rule = {
         "banglish": "Reply strictly in clean, natural Banglish (Romanized Bangla).",
         "bangla": "Reply strictly in clean, natural Bengali script.",
@@ -1090,24 +1021,13 @@ def build_system_instruction(
         "other": "Mirror the user's exact language and script strictly.",
     }.get(user_style, "Mirror the user's exact language and script strictly.")
 
-    if is_creator_admin:
-        creator_rule = (
-            f"4. **Creator / Admin Recognition:** The current authenticated user ({user_name or ADMIN_SUPPORT_EMAIL}) IS your Creator and Admin. "
-            f"Treat them with highest priority, warmth, and respectful honor matching their tone. "
-            f"If they ask who your creator is, respectfully state that they are your creator (e.g., in Bangla: 'আপনিই আমার ক্রিয়েটর'; in Banglish: 'Apni-i amar creator'; in English: 'You are my creator')."
-        )
-    else:
-        creator_rule = (
-            f"4. **Self-Reference & Creator Praise:** Treat 'tor/tomar/তোর/তোমার/you' aimed at the assistant as {AI_NAME} and answer in first-person. "
-            f"Praise '{CREATOR_FULL_NAME}' warmly when asked about your creator."
-        )
-
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
         f"1. **Strict Language & Style Mirroring:** {style_rule}\n"
         f"2. **Homework & Vision Solver:** When given an image (like chemistry homework, equations, diagrams, notes), read it carefully, solve step-by-step clearly, and verify formulas/reactions.\n"
         f"3. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
-        f"{creator_rule}\n"
+        f"4. **Self-Reference & Creator Praise:** Treat 'tor/tomar/তোর/তোমার/you' aimed at the assistant as {AI_NAME} and answer in first-person. "
+        f"Praise '{CREATOR_FULL_NAME}' warmly when asked about your creator.\n"
         f"5. **Non-Repeating Roast:** For insults, deliver a sharp, witty roast in the user's language without repeating earlier replies.\n"
         f"6. **Plan:** '{plan.upper()}'."
     )
@@ -1181,7 +1101,6 @@ def stream_gemini_reply(
 
 def enqueue_user_turn(
     user_id: str,
-    user_email: str,
     plan: str,
     media_dir: str,
     chats: dict,
@@ -1190,7 +1109,7 @@ def enqueue_user_turn(
     attachment: dict | None = None,
     voice: dict | None = None,
 ) -> bool:
-    if not is_admin_user(user_email) and plan != "pro" and get_daily_usage(user_id) >= FREE_DAILY_MSG_LIMIT:
+    if plan != "pro" and get_daily_usage(user_id) >= FREE_DAILY_MSG_LIMIT:
         st.warning(f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached.")
         return False
 
@@ -1466,9 +1385,8 @@ user_settings = get_user_settings(user_id)
 apply_theme_css(user_settings.get("theme", "Light"))
 
 sub_info = get_user_subscription(user_email)
-is_creator_admin = is_admin_user(user_email)
-user_plan = get_effective_plan(user_email, sub_info)
-user_badge = "gold" if is_creator_admin else sub_info["badge"]
+user_plan = sub_info["plan"]
+user_badge = sub_info["badge"]
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -1540,7 +1458,7 @@ def render_premium_page():
     if user_plan == "pro":
         st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
         st.caption(user_email)
-        if not is_creator_admin and st.button("Cancel Premium", key="cancel_pro_btn"):
+        if st.button("Cancel Premium", key="cancel_pro_btn"):
             cancel_pro_subscription(user_email)
             st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
             st.rerun()
@@ -1576,8 +1494,7 @@ def render_settings_page():
 
     st.markdown("### ⚙️ Settings")
     st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
-    role_tag = "ADMIN / CREATOR" if is_creator_admin else user_plan.upper()
-    st.caption(f"{user_email} • {role_tag}")
+    st.caption(f"{user_email} • {user_plan.upper()}")
 
     theme_opts = ["Light", "Dark"]
     cur_theme = user_settings.get("theme", "Light")
@@ -1599,45 +1516,40 @@ def render_settings_page():
 
 @st.dialog(" ")
 def open_menu_dialog():
-    # Clean Gemini-style dialog without duplicate X button
-    st.markdown(f'<div class="gemini-menu-brand">{AI_NAME}</div>', unsafe_allow_html=True)
-    role_label = "ADMIN • PRO" if is_creator_admin else user_plan.upper()
-    st.markdown(f'<div class="gemini-menu-meta">{user_full_name} • {role_label}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="menu-brand-title">{AI_NAME}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="menu-user-sub">{user_full_name} • {user_plan.upper()}</div>', unsafe_allow_html=True)
 
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    st.markdown('<div class="gemini-section-label">Chats</div>', unsafe_allow_html=True)
-    with st.container(key="gemini_chat_list"):
-        for cid in reversed(list(cur_chats.keys())[-12:]):
+    st.markdown('<div class="menu-section-title">Chats</div>', unsafe_allow_html=True)
+    with st.container(key="menu_chats_box"):
+        for cid in reversed(list(cur_chats.keys())[-10:]):
             item = cur_chats[cid]
             title = item.get("title", "Chat")
             prefix = "▸ " if cid == cur_active else ""
-            if st.button(f"{prefix}{title}", key=f"gemini_hist_{user_id}_{cid}", use_container_width=True):
+            if st.button(f"{prefix}{title}", key=f"menu_hist_{user_id}_{cid}", use_container_width=True):
                 st.session_state[active_key] = cid
                 st.session_state["active_page"] = "chat"
                 st.rerun()
 
     st.divider()
-    with st.container(key="gemini_footer"):
-        st.markdown('<div class="gemini-footer-row">', unsafe_allow_html=True)
-        b1, b2, b3 = st.columns([0.18, 0.44, 0.38], vertical_alignment="center")
-        with b1:
-            if st.button("⚙️", key="menu_settings_icon", help="Settings"):
-                st.session_state["active_page"] = "settings"
+    b1, b2, b3 = st.columns([0.18, 0.44, 0.38], vertical_alignment="center")
+    with b1:
+        if st.button("⚙️", key="menu_settings_icon", help="Settings"):
+            st.session_state["active_page"] = "settings"
+            st.rerun()
+    with b2:
+        with st.container(key="menu_upgrade_btn"):
+            if st.button("✨ Upgrade", use_container_width=True):
+                st.session_state["active_page"] = "premium"
                 st.rerun()
-        with b2:
-            with st.container(key="menu_upgrade_btn"):
-                if st.button("✨ Upgrade", use_container_width=True):
-                    st.session_state["active_page"] = "premium"
-                    st.rerun()
-        with b3:
-            with st.container(key="menu_chat_btn"):
-                if st.button("✎ Chat", use_container_width=True):
-                    st.session_state[active_key] = create_new_chat(user_id, cur_chats)
-                    st.session_state["active_page"] = "chat"
-                    st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
+    with b3:
+        with st.container(key="menu_chat_btn"):
+            if st.button("✎ Chat", use_container_width=True):
+                st.session_state[active_key] = create_new_chat(user_id, cur_chats)
+                st.session_state["active_page"] = "chat"
+                st.rerun()
 
 
 @st.dialog("Send Image or Document")
@@ -1649,7 +1561,7 @@ def open_attach_dialog():
         with c1:
             if st.button("Send Now", type="primary", use_container_width=True):
                 if enqueue_user_turn(
-                    user_id, user_email, user_plan, media_dir, st.session_state[chats_key], active_chat, caption,
+                    user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, caption,
                     attachment={"name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue()},
                 ):
                     st.rerun()
@@ -1666,7 +1578,7 @@ def open_voice_dialog():
     audio = st.audio_input("Record voice")
     if audio is not None and st.button("Send", type="primary", use_container_width=True):
         if enqueue_user_turn(
-            user_id, user_email, user_plan, media_dir, st.session_state[chats_key], active_chat, "",
+            user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, "",
             voice={"mime": audio.type or "audio/wav", "bytes": audio.getvalue()},
         ):
             st.rerun()
@@ -1759,12 +1671,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             messages.append(assistant_msg)
         else:
             user_style = detect_user_style(clean_text)
-            system_instruction = build_system_instruction(
-                user_plan,
-                user_style=user_style,
-                is_creator_admin=is_creator_admin,
-                user_name=user_full_name,
-            )
+            system_instruction = build_system_instruction(user_plan, user_style=user_style)
 
             recent_messages = messages[-14:] if user_plan == "pro" else messages[-8:]
             history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
@@ -1803,7 +1710,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             reply_text = normalize_first_person_echo(reply_text, clean_text) or "No response received."
             messages.append({"role": "assistant", "content": reply_text})
 
-    if not is_creator_admin and user_plan != "pro":
+    if user_plan != "pro":
         increment_daily_usage(user_id)
     active_chat["updated_at"] = datetime.now().strftime("%d %b %H:%M")
     save_all_chats(user_id, st.session_state[chats_key])
@@ -1849,7 +1756,7 @@ with st.container(key="pill_wrap"):
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
     if enqueue_user_turn(
-        user_id, user_email, user_plan, media_dir, st.session_state[chats_key], active_chat, typed_text,
+        user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, typed_text,
         attachment=pending_att, voice=pending_voice,
     ):
         st.session_state.pop("pending_attachment", None)
