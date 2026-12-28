@@ -40,6 +40,7 @@ CARD_PLAN_DURATIONS = {
 }
 
 CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
+BADGE_OPTIONS = ["Gold", "Blue", "Black"]
 
 FREE_DAILY_MSG_LIMIT = 70
 FREE_MAX_OUTPUT_TOKENS = 1600
@@ -167,6 +168,13 @@ st.markdown(
         padding: 0.7rem 0.65rem 1rem 0.65rem !important;
     }
 
+    .st-key-menu_premium_btn button {
+        background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+        color: #ffffff !important;
+        border: none !important;
+        font-weight: 700 !important;
+    }
+
     .st-key-back_to_chat_btn button {
         border-radius: 12px !important;
         font-weight: 800 !important;
@@ -246,16 +254,19 @@ st.markdown(
         font-weight: 800;
         margin: 0.15rem 0;
     }
-    .verified-badge {
+    .fb-verified-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         width: 20px;
         height: 20px;
+        line-height: 0;
+        flex-shrink: 0;
     }
-    .verified-badge svg {
+    .fb-verified-badge svg {
         width: 20px;
         height: 20px;
+        display: block;
     }
 
     .st-key-pill_wrap {
@@ -356,27 +367,43 @@ def apply_theme_css(theme_mode: str) -> None:
         )
 
 
-def get_badge_svg(badge_color: str) -> str:
-    color_map = {
-        "black": ("#0b0d10", "Verified PRO"),
-        "blue": ("#1877f2", "Verified PRO (Blue)"),
-        "gold": ("#d4af37", "Verified PRO (Gold)"),
+def normalize_badge_color(badge: str) -> str:
+    val = (badge or "blue").strip().lower()
+    if val in ("gold", "golden"):
+        return "gold"
+    if val in ("black", "dark"):
+        return "black"
+    return "blue"
+
+
+def get_fb_badge_svg(badge_color: str) -> str:
+    norm = normalize_badge_color(badge_color)
+    palette = {
+        "blue": ("#0866FF", "#0052CC", "Meta Verified Blue"),
+        "gold": ("#F5B800", "#C98A00", "Meta Verified Gold"),
+        "black": ("#18191A", "#050505", "Meta Verified Black"),
     }
-    fill_color, title_text = color_map.get(badge_color, ("#0b0d10", "Verified PRO"))
+    fill_main, fill_shadow, title_text = palette[norm]
+
+    # 12-point scalloped/rosette badge matching Facebook Verified style
+    rosette_path = (
+        "M12 1.6l2.35 1.85 2.95-.42 1.25 2.72 2.72 1.25-.42 2.95L22.4 12l-1.85 2.35.42 2.95-2.72 1.25-1.25 2.72-2.95-.42L12 22.4l-2.35-1.85-2.95.42-1.25-2.72-2.72-1.25.42-2.95L1.6 12l1.85-2.35-.42-2.95 2.72-1.25 1.25-2.72 2.95.42L12 1.6z"
+    )
     return (
-        f'<span class="verified-badge" title="{title_text}">'
-        '<svg viewBox="0 0 24 24" aria-hidden="true">'
-        f'<path fill="{fill_color}" d="M22.25 12c0-1.43-.79-2.67-1.94-3.33.31-1.29.02-2.7-.89-3.61-.91-.91-2.32-1.2-3.61-.89C15.15 3.04 13.91 2.25 12.48 2.25h-.96c-1.43 0-2.67.79-3.33 1.94-1.29-.31-2.7-.02-3.61.89-.91.91-1.2 2.32-.89 3.61C2.54 9.35 1.75 10.59 1.75 12.02v.96c0 1.43.79 2.67 1.94 3.33-.31 1.29-.02 2.7.89 3.61.91.91 2.32 1.2 3.61.89.66 1.15 1.9 1.94 3.33 1.94h.96c1.43 0 2.67-.79 3.33-1.94 1.29.31 2.7.02 3.61-.89.91-.91 1.2-2.32.89-3.61 1.15-.66 1.94-1.9 1.94-3.33v-.96z"/>'
-        '<path fill="#ffffff" d="M10.45 16.45l-3.25-3.25 1.45-1.45 1.8 1.8 4.8-4.8 1.45 1.45-6.25 6.25z"/>'
+        f'<span class="fb-verified-badge" title="{title_text}" aria-label="{title_text}">'
+        '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+        f'<path d="{rosette_path}" fill="{fill_main}" stroke="{fill_shadow}" stroke-width="0.45" stroke-linejoin="round"/>'
+        '<path d="M10.45 15.65l-3.1-3.1 1.4-1.4 1.7 1.7 4.95-4.95 1.4 1.4-6.35 6.35z" '
+        'fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round"/>'
         "</svg>"
         "</span>"
     )
 
 
-def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "black") -> str:
+def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "blue") -> str:
     safe_name = (full_name or "User").strip()
     if is_pro:
-        return f'<div class="pro-name-row"><span>{safe_name}</span>{get_badge_svg(badge_color)}</div>'
+        return f'<div class="pro-name-row"><span>{safe_name}</span>{get_fb_badge_svg(badge_color)}</div>'
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
@@ -452,8 +479,17 @@ def verify_password(password: str, stored: str) -> bool:
     return secrets.compare_digest(hash_password(password, salt).split("$", 1)[1], expected)
 
 
+def get_resend_api_key() -> str:
+    resend_section = st.secrets.get("resend", {}) if hasattr(st.secrets, "get") else {}
+    return (
+        str(st.secrets.get("RESEND_API_KEY", "") or "")
+        or str(resend_section.get("api_key", "") if hasattr(resend_section, "get") else "")
+        or os.getenv("RESEND_API_KEY", "")
+    ).strip()
+
+
 def send_otp_email(to_email: str, code: str) -> tuple[bool, str]:
-    api_key = str(st.secrets.get("RESEND_API_KEY", "") or os.getenv("RESEND_API_KEY", "")).strip()
+    api_key = get_resend_api_key()
     if not api_key:
         return False, "RESEND_API_KEY is not configured."
     try:
@@ -587,7 +623,7 @@ def load_subscriptions() -> dict:
 def get_user_subscription(email: str) -> dict:
     normalized = (email or "").strip().lower()
     if not normalized:
-        return {"plan": "free", "badge": "black", "expired": False}
+        return {"plan": "free", "badge": "blue", "expired": False}
     subs = load_subscriptions()
     entry = subs.get(normalized)
     if isinstance(entry, dict) and entry.get("plan") == "pro":
@@ -595,22 +631,23 @@ def get_user_subscription(email: str) -> dict:
         if expires_raw:
             try:
                 if datetime.now() >= datetime.fromisoformat(expires_raw):
-                    return {"plan": "free", "badge": "black", "expired": True}
+                    return {"plan": "free", "badge": "blue", "expired": True}
             except Exception:
                 pass
-        badge = entry.get("badge") or "black"
+        badge = normalize_badge_color(entry.get("badge") or "blue")
         return {"plan": "pro", "badge": badge, "expired": False}
-    return {"plan": "free", "badge": "black", "expired": False}
+    return {"plan": "free", "badge": "blue", "expired": False}
 
 
 def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
     normalized = (email or "").strip().lower()
+    badge_norm = normalize_badge_color(badge_color)
     path = get_subscriptions_file()
     subs = load_subscriptions()
     now = datetime.now()
     subs[normalized] = {
         "plan": "pro",
-        "badge": badge_color,
+        "badge": badge_norm,
         "source": source,
         "duration_days": duration_days,
         "duration_label": duration_label,
@@ -823,7 +860,7 @@ def logout_user() -> None:
     for k in [
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
         "pending_turn", "confirm_clear_all_history", "active_page", "status_toast", "open_bug_dialog",
-        "auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp",
+        "auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp", "show_menu_settings",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1282,13 +1319,7 @@ if "google_user" not in st.session_state:
                         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     }
                     save_email_users(email_users)
-                    user_info = {
-                        "email": email_norm,
-                        "first_name": fn,
-                        "last_name": ln,
-                        "full_name": full_name,
-                        "picture": "",
-                    }
+                    user_info = {"email": email_norm, "first_name": fn, "last_name": ln, "full_name": full_name, "picture": ""}
                     st.session_state["google_user"] = user_info
                     record_login_event(user_info)
                     st.session_state["login_logged"] = True
@@ -1326,7 +1357,7 @@ apply_theme_css(user_settings.get("theme", "Light"))
 
 sub_info = get_user_subscription(user_email)
 user_plan = sub_info["plan"]
-user_badge = sub_info["badge"]
+user_badge = normalize_badge_color(sub_info["badge"])
 media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
@@ -1368,6 +1399,7 @@ def render_checkout_page():
 
     st.markdown("### 💳 Purchase Premium")
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
+    selected_badge = st.selectbox("Badge Color", BADGE_OPTIONS, index=0)
     card_type = st.selectbox("Card Type", CARD_OPTIONS)
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
     card_number = st.text_input("Card Number", placeholder="", max_chars=25)
@@ -1383,7 +1415,8 @@ def render_checkout_page():
             st.error("Please enter valid card details.")
         else:
             days = CARD_PLAN_DURATIONS[duration_label]
-            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
+            badge_norm = normalize_badge_color(selected_badge)
+            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", badge_norm, days, duration_label)
             st.session_state["active_page"] = "chat"
             st.session_state["status_toast"] = ("success", "Payment successful")
             st.rerun()
@@ -1398,6 +1431,14 @@ def render_premium_page():
     if user_plan == "pro":
         st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
         st.caption(user_email)
+        new_badge = st.selectbox("Change Verified Badge", BADGE_OPTIONS, index=BADGE_OPTIONS.index(user_badge.capitalize()))
+        if st.button("Save Badge", use_container_width=True):
+            sub_cur = load_subscriptions().get(user_email, {})
+            days_left = int(sub_cur.get("duration_days") or 30)
+            label_left = str(sub_cur.get("duration_label") or "30 Days")
+            activate_pro_subscription(user_email, str(sub_cur.get("source") or "MANUAL"), normalize_badge_color(new_badge), days_left, label_left)
+            st.session_state["status_toast"] = ("success", "Badge updated")
+            st.rerun()
         if st.button("Cancel Premium", key="cancel_pro_btn"):
             cancel_pro_subscription(user_email)
             st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
@@ -1409,17 +1450,19 @@ def render_premium_page():
         st.rerun()
 
     st.divider()
+    promo_badge = st.selectbox("Badge Color (Optional)", BADGE_OPTIONS, index=0, key="promo_badge_select")
     promo_input = st.text_input("Enter promo code", placeholder="", label_visibility="collapsed", key="promo_code_input")
     with st.container(key="apply_promo_btn"):
         if st.button("Apply Promo Code", disabled=not (promo_input or "").strip(), use_container_width=True):
             code = promo_input.strip()
+            chosen_badge = normalize_badge_color(promo_badge)
             if code == PROMO_CODE_BLACK:
-                activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
+                activate_pro_subscription(user_email, PROMO_CODE_BLACK, chosen_badge or "black", PROMO_BLACK_DAYS, "15 Days")
                 st.session_state["active_page"] = "chat"
                 st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
             elif code == PROMO_CODE_BLUE:
-                activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
+                activate_pro_subscription(user_email, PROMO_CODE_BLUE, chosen_badge or "blue", PROMO_BLUE_DAYS, "1 Month")
                 st.session_state["active_page"] = "chat"
                 st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
@@ -1429,35 +1472,85 @@ def render_premium_page():
 
 @st.dialog("Menu")
 def open_menu_dialog():
-    st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
+    st.markdown(
+        render_name_with_badge(user_full_name, user_plan == "pro", user_badge),
+        unsafe_allow_html=True,
+    )
     st.caption(user_email)
     st.divider()
 
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    if st.button("✨ New Chat", use_container_width=True):
+    # 1. Try Premium (Red)
+    premium_label = "💎 Premium Active" if user_plan == "pro" else "Try Premium"
+    with st.container(key="menu_premium_btn"):
+        if st.button(premium_label, use_container_width=True):
+            st.session_state["active_page"] = "premium"
+            st.rerun()
+
+    # 2. Settings (includes PRO badge assignment selector)
+    if st.button("Settings", use_container_width=True):
+        st.session_state["show_menu_settings"] = not st.session_state.get("show_menu_settings", False)
+        st.rerun()
+
+    if st.session_state.get("show_menu_settings"):
+        with st.container(border=True):
+            theme_choice = st.selectbox(
+                "Theme",
+                ["Light", "Dark"],
+                index=0 if user_settings.get("theme", "Light") == "Light" else 1,
+                key="menu_theme_select",
+            )
+            temp_choice = st.slider(
+                "Creativity (Temperature)",
+                min_value=0.0,
+                max_value=1.5,
+                value=float(user_settings.get("temperature", 0.8)),
+                step=0.1,
+                key="menu_temp_slider",
+            )
+            user_settings["theme"] = theme_choice
+            user_settings["temperature"] = temp_choice
+            apply_theme_css(theme_choice)
+
+            if is_admin_user(user_email):
+                st.markdown("**Grant PRO to User**")
+                target_email = st.text_input("Target Email", placeholder="user@example.com", key="grant_pro_email")
+                target_badge = st.selectbox("Select Badge", BADGE_OPTIONS, index=0, key="grant_pro_badge")
+                target_days = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()), index=2, key="grant_pro_days")
+                if st.button("Assign PRO", use_container_width=True):
+                    norm_target = (target_email or "").strip().lower()
+                    if "@" in norm_target:
+                        activate_pro_subscription(
+                            norm_target,
+                            "ADMIN_GRANT",
+                            normalize_badge_color(target_badge),
+                            CARD_PLAN_DURATIONS[target_days],
+                            target_days,
+                        )
+                        st.success(f"PRO ({target_badge}) assigned to {norm_target}")
+
+    # 3. Report Bug / Contact Admin
+    if st.button("Report Bug / Contact Admin", use_container_width=True):
+        st.session_state["open_bug_dialog"] = True
+        st.rerun()
+
+    st.divider()
+
+    # Middle actions (Clear History removed)
+    if st.button("+ New Chat", use_container_width=True):
         st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    if st.button("🧹 Clear Chat", use_container_width=True):
+    if st.button("Clear This Chat", use_container_width=True):
         clear_current_chat(user_id, cur_chats, cur_active)
         st.session_state["status_toast"] = ("info", "Current chat cleared")
         st.rerun()
 
-    if st.button("🗂️ Clear History", use_container_width=True):
-        if len(cur_chats) > 1 and cur_active in cur_chats:
-            del cur_chats[cur_active]
-            save_all_chats(user_id, cur_chats)
-            st.session_state[active_key] = next(iter(cur_chats))
-        else:
-            clear_current_chat(user_id, cur_chats, cur_active)
-        st.session_state["status_toast"] = ("info", "Chat history cleared")
-        st.rerun()
-
     if not st.session_state.get("confirm_clear_all_history"):
-        if st.button("🗑️ Clear All History", use_container_width=True):
+        if st.button("Clear All History", use_container_width=True):
             st.session_state["confirm_clear_all_history"] = True
             st.rerun()
     else:
@@ -1477,16 +1570,34 @@ def open_menu_dialog():
 
     st.divider()
 
-    premium_label = "💎 Premium Active" if user_plan == "pro" else "👑 Try Premium"
-    if st.button(premium_label, use_container_width=True):
-        st.session_state["active_page"] = "premium"
-        st.rerun()
+    # Saved chats list (each chat separate)
+    st.caption("Saved Chats")
+    chat_items = list(cur_chats.items())
+    chat_items.sort(key=lambda kv: kv[1].get("updated_at", ""), reverse=True)
 
-    if st.button("🐞 Report Bug", use_container_width=True):
-        st.session_state["open_bug_dialog"] = True
-        st.rerun()
+    for cid, cdata in chat_items:
+        title = (cdata.get("title") or "New Chat").strip()
+        marker = "• " if cid == cur_active else ""
+        col_chat, col_del = st.columns([0.84, 0.16])
+        with col_chat:
+            if st.button(f"{marker}{title}", key=f"open_chat_{cid}", use_container_width=True):
+                st.session_state[active_key] = cid
+                st.session_state["active_page"] = "chat"
+                st.rerun()
+        with col_del:
+            if st.button("✕", key=f"del_chat_{cid}", help="Delete this chat"):
+                if len(cur_chats) > 1 and cid in cur_chats:
+                    del cur_chats[cid]
+                    save_all_chats(user_id, cur_chats)
+                    if st.session_state[active_key] == cid:
+                        st.session_state[active_key] = next(iter(cur_chats))
+                else:
+                    clear_current_chat(user_id, cur_chats, cid)
+                st.rerun()
 
-    if st.button("🚪 Logout", use_container_width=True):
+    st.divider()
+
+    if st.button("Logout", use_container_width=True):
         logout_user()
 
 
