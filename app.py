@@ -52,9 +52,10 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
 TEXT_MODELS = [
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
-    "gemini-2.5-flash",
 ]
 IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3.5-flash-image"]
 
@@ -69,31 +70,56 @@ st.markdown(
     }
 
     .block-container {
-        padding-top: 3.4rem !important;
+        padding-top: 3.2rem !important;
         padding-bottom: 9.2rem !important;
         max-width: 980px !important;
     }
 
     .page-mode .block-container {
-        padding-top: 2.8rem !important;
+        padding-top: 2.6rem !important;
         padding-bottom: 2.2rem !important;
     }
 
-    .login-heading {
+    .auth-wrap {
+        max-width: 480px;
+        margin: 0.4rem auto 0 auto;
+    }
+    .auth-tagline {
+        font-size: 0.96rem;
+        opacity: 0.85;
+        margin: 0.2rem 0 0.8rem 0;
+    }
+    .auth-heading {
         font-size: 1.75rem;
         font-weight: 800;
-        letter-spacing: 0.02em;
-        margin: 0.8rem 0 0.25rem 0;
+        letter-spacing: 0.01em;
+        margin: 0.5rem 0 0.2rem 0;
         line-height: 1.25;
     }
-    .login-subtitle {
+    .auth-sub {
         font-size: 0.98rem;
         font-weight: 600;
         opacity: 0.85;
-        margin: 0 0 1rem 0;
+        margin: 0 0 1.05rem 0;
     }
+    .auth-stepper {
+        display: flex;
+        gap: 6px;
+        margin: 0.35rem 0 0.95rem 0;
+    }
+    .auth-dot {
+        height: 4px;
+        flex: 1;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.28);
+    }
+    .auth-dot.active {
+        background: #2563eb;
+    }
+
     .st-key-google_login_btn a,
-    .st-key-google_login_btn button {
+    .st-key-google_login_btn button,
+    .st-key-auth_primary_btn button {
         background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
         color: #ffffff !important;
         border: none !important;
@@ -101,7 +127,15 @@ st.markdown(
         padding: 0.72rem 1.2rem !important;
         font-size: 1.02rem !important;
         font-weight: 700 !important;
-        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35) !important;
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.32) !important;
+    }
+    .st-key-auth_secondary_btn button {
+        background: #334155 !important;
+        color: #f8fafc !important;
+        border: none !important;
+        border-radius: 14px !important;
+        padding: 0.68rem 1.1rem !important;
+        font-weight: 600 !important;
     }
 
     .hide-pill .st-key-pill_wrap {
@@ -128,50 +162,9 @@ st.markdown(
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
     }
 
-    /* Clean dialog without stretched list buttons */
     [data-testid="stDialog"] > div > div {
-        border-radius: 24px !important;
-        padding: 0.65rem 0.6rem 0.95rem 0.6rem !important;
-    }
-    .menu-brand-title {
-        font-size: 1.4rem;
-        font-weight: 800;
-        margin: 0;
-    }
-    .menu-user-sub {
-        font-size: 0.88rem;
-        opacity: 0.72;
-        margin: 0.15rem 0 0.6rem 0;
-    }
-    .menu-section-title {
-        font-size: 0.9rem;
-        font-weight: 700;
-        opacity: 0.78;
-        margin: 0.45rem 0 0.3rem 0;
-    }
-    [data-testid="stDialog"] .st-key-menu_chats_box button {
-        min-height: 2.35rem !important;
-        height: auto !important;
-        padding: 0.45rem 0.75rem !important;
-        border-radius: 12px !important;
-        margin-bottom: 0.28rem !important;
-        text-align: left !important;
-        justify-content: flex-start !important;
-        font-weight: 600 !important;
-    }
-    .st-key-menu_upgrade_btn button {
-        border-radius: 999px !important;
-        background: #eef2f6 !important;
-        color: #0f172a !important;
-        border: none !important;
-        font-weight: 700 !important;
-    }
-    .st-key-menu_chat_btn button {
-        border-radius: 999px !important;
-        background: #1a73e8 !important;
-        color: #ffffff !important;
-        border: none !important;
-        font-weight: 700 !important;
+        border-radius: 22px !important;
+        padding: 0.7rem 0.65rem 1rem 0.65rem !important;
     }
 
     .st-key-back_to_chat_btn button {
@@ -249,8 +242,8 @@ st.markdown(
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 1.02rem;
-        font-weight: 700;
+        font-size: 1.08rem;
+        font-weight: 800;
         margin: 0.15rem 0;
     }
     .verified-badge {
@@ -346,7 +339,6 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
-            .st-key-menu_upgrade_btn button { background: #262930 !important; color: #f3f4f6 !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -569,16 +561,6 @@ def save_bug_report(reporter_email: str, reporter_name: str, area: str, details:
     return entry
 
 
-def set_bug_report_status(report_id: str, status: str) -> None:
-    reports = load_bug_reports()
-    for item in reports:
-        if item.get("id") == report_id:
-            item["status"] = status
-            item["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
-        json.dump(reports, f, ensure_ascii=False, indent=2)
-
-
 def build_mailto_link(subject: str, body: str) -> str:
     params = urlencode({"subject": subject, "body": body})
     return f"mailto:{ADMIN_SUPPORT_EMAIL}?{params}"
@@ -741,6 +723,22 @@ def create_new_chat(user_key: str, chats: dict) -> str:
     return chat_id
 
 
+def clear_current_chat(user_id: str, chats: dict, active_id: str) -> None:
+    if active_id in chats:
+        chats[active_id]["messages"] = []
+        chats[active_id]["title"] = "New Chat"
+        chats[active_id]["updated_at"] = datetime.now().strftime("%d %b %H:%M")
+        save_all_chats(user_id, chats)
+
+
+def clear_all_chat_history(user_id: str) -> str:
+    fresh_chats: dict = {}
+    new_id = create_new_chat(user_id, fresh_chats)
+    st.session_state[f"chats_{user_id}"] = fresh_chats
+    st.session_state[f"active_chat_{user_id}"] = new_id
+    return new_id
+
+
 def build_google_auth_url(oauth_cfg: dict, state: str) -> str:
     params = {
         "client_id": oauth_cfg["client_id"],
@@ -817,70 +815,6 @@ def record_login_event(user_info: dict) -> None:
 
     with open(log_path, "w", encoding="utf-8") as f:
         json.dump(logs, f, ensure_ascii=False, indent=2)
-
-
-def load_login_logs() -> list[dict]:
-    log_path = os.path.join(USAGE_DIR, "login_logs.json")
-    if not os.path.exists(log_path):
-        return []
-    try:
-        with open(log_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
-def render_admin_stats(current_user_email: str) -> None:
-    if not is_admin_user(current_user_email):
-        return
-
-    logs = load_login_logs()
-    subs = load_subscriptions()
-    blocked_map = load_blocked_users()
-    reports = load_bug_reports()
-
-    user_stats: dict[str, dict] = {}
-    for row in logs:
-        email = (row.get("email") or "").strip().lower()
-        if not email:
-            continue
-        info = user_stats.setdefault(
-            email,
-            {
-                "email": email,
-                "full_name": row.get("full_name") or email,
-                "logins": 0,
-                "last_login": row.get("logged_in_at", ""),
-            },
-        )
-        info["logins"] += 1
-        if row.get("logged_in_at", "") >= info["last_login"]:
-            info["last_login"] = row.get("logged_in_at", "")
-            if row.get("full_name"):
-                info["full_name"] = row.get("full_name")
-
-    pro_count = sum(1 for v in subs.values() if isinstance(v, dict) and v.get("plan") == "pro")
-    blocked_count = sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked"))
-
-    st.divider()
-    st.markdown("### 📊 Admin Analytics")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Unique Users", len(user_stats))
-    c2.metric("Total Logins", len(logs))
-    c3.metric("Active PRO", pro_count)
-    c4.metric("Blocked", blocked_count)
-
-    open_reports = [r for r in reports if r.get("status") != "Resolved"]
-    with st.expander(f"🐞 Bug Reports ({len(open_reports)} open / {len(reports)} total)", expanded=bool(open_reports)):
-        for r_idx, rep in enumerate(reversed(reports[-30:])):
-            rep_id = rep.get("id", "")
-            st.markdown(f"**[{rep.get('status', 'Open')}] {rep.get('area', 'Other')}** • `{rep.get('email', '')}`")
-            st.write(rep.get("details", ""))
-            if rep.get("status") != "Resolved":
-                if st.button("Resolve", key=f"resolve_bug_{r_idx}_{rep_id}"):
-                    set_bug_report_status(rep_id, "Resolved")
-                    st.rerun()
 
 
 def logout_user() -> None:
@@ -1096,7 +1030,7 @@ def stream_gemini_reply(
                     continue
                 break
 
-    yield "⚠️ সার্ভার এখন অতিরিক্ত চাপে আছে, একটু পর আবার চেষ্টা করো।"
+    yield "⚠️ Server is currently busy. Please try again in a moment."
 
 
 def enqueue_user_turn(
@@ -1142,7 +1076,7 @@ def enqueue_user_turn(
             image_path = saved_path
         gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
         if not clean_text:
-            clean_text = "এই ছবির কাজ/প্রশ্নটি মনোযোগ দিয়ে পড়ে ধাপে ধাপে সমাধান করে দাও।" if image_path else f"Read and explain {fname}."
+            clean_text = "Read this image carefully and solve every problem/question step by step." if image_path else f"Read and explain {fname}."
 
     user_msg = {"role": "user", "content": clean_text}
     if audio_path:
@@ -1165,7 +1099,7 @@ def enqueue_user_turn(
     return True
 
 
-# --- Google OAuth + Resend Email OTP Gate ---
+# --- Google OAuth + Resend Email OTP Gate (100% English UI) ---
 oauth_cfg = get_oauth_config()
 query_params = st.query_params
 oauth_error = query_params.get("error", "")
@@ -1199,60 +1133,48 @@ if "google_user" not in st.session_state:
     auth_step = st.session_state.setdefault("auth_step", "login")
     email_users = load_email_users()
 
-    st.markdown(
-        """
-        <style>
-        .auth-shell {
-            max-width: 460px;
-            margin: 1.2rem auto 0 auto;
-            padding: 1.8rem 1.6rem;
-            border-radius: 24px;
-            background: radial-gradient(circle at top left, rgba(59,130,246,0.16), transparent 55%),
-                        linear-gradient(160deg, rgba(15,23,42,0.96), rgba(17,24,39,0.92));
-            border: 1px solid rgba(148,163,184,0.22);
-            box-shadow: 0 24px 60px rgba(2,6,23,0.45);
-            color: #f8fafc;
-        }
-        .auth-title { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 0.25rem 0; }
-        .auth-sub { font-size: 0.92rem; color: #94a3b8; margin: 0 0 1.1rem 0; }
-        .auth-stepper { display: flex; gap: 6px; margin-bottom: 1.15rem; }
-        .auth-dot { height: 5px; flex: 1; border-radius: 999px; background: rgba(148,163,184,0.25); }
-        .auth-dot.active { background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
-        .st-key-auth_primary_btn button {
-            background: linear-gradient(135deg, #3b82f6, #6366f1) !important;
-            color: #ffffff !important; border: none !important; border-radius: 14px !important;
-            padding: 0.72rem 1.1rem !important; font-weight: 700 !important;
-        }
-        .st-key-auth_secondary_btn button {
-            background: rgba(30,41,59,0.85) !important; color: #e2e8f0 !important;
-            border: 1px solid rgba(148,163,184,0.28) !important; border-radius: 14px !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
+    step_index = {"login": 0, "email": 1, "password": 2, "otp": 3, "profile": 4}.get(auth_step, 0)
+    dots_html = "".join(
+        f'<div class="auth-dot {"active" if i <= step_index else ""}"></div>'
+        for i in range(1, 5)
     )
 
-    step_index = {"login": 0, "email": 1, "password": 2, "otp": 3, "profile": 4}.get(auth_step, 0)
-    dots_html = "".join(f'<div class="auth-dot {"active" if i <= step_index else ""}"></div>' for i in range(1, 5))
-
-    st.markdown('<div class="auth-shell">', unsafe_allow_html=True)
+    st.markdown('<div class="auth-wrap">', unsafe_allow_html=True)
     render_logo(AI_NAME)
-    st.markdown(f'<div class="auth-sub">Next-gen AI workspace • Built by {CREATOR_FULL_NAME}</div><div class="auth-stepper">{dots_html}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="auth-tagline">An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}</div>'
+        f'<div class="auth-stepper">{dots_html}</div>',
+        unsafe_allow_html=True,
+    )
+    st.divider()
 
     if auth_step == "login":
-        st.markdown('<div class="auth-title">Welcome Back</div><div class="auth-sub">Sign in or create your account to continue.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-heading">Login or Sign up</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="auth-sub">Login or sign up to keep your data private and safe. 🤍</div>',
+            unsafe_allow_html=True,
+        )
         if oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]:
             oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
             with st.container(key="google_login_btn"):
-                st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
+                st.link_button(
+                    "Continue with Google",
+                    build_google_auth_url(oauth_cfg, oauth_state),
+                    use_container_width=True,
+                )
         with st.container(key="auth_secondary_btn"):
             if st.button("Continue with Email", use_container_width=True):
                 st.session_state["auth_step"] = "email"
                 st.rerun()
 
     elif auth_step == "email":
-        st.markdown('<div class="auth-title">Enter Email</div><div class="auth-sub">Step 1 of 4 • We will verify your address.</div>', unsafe_allow_html=True)
-        email_val = st.text_input("Email Address", value=st.session_state.get("auth_email", ""), placeholder="you@example.com")
+        st.markdown('<div class="auth-heading">Login or Sign up</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-sub">Enter your email address to continue.</div>', unsafe_allow_html=True)
+        email_val = st.text_input(
+            "Email Address",
+            value=st.session_state.get("auth_email", ""),
+            placeholder="you@example.com",
+        )
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
                 norm = (email_val or "").strip().lower()
@@ -1270,8 +1192,13 @@ if "google_user" not in st.session_state:
     elif auth_step == "password":
         email_norm = st.session_state.get("auth_email", "")
         existing = email_users.get(email_norm)
-        st.markdown(f'<div class="auth-title">{"Sign In" if existing else "Set Password"}</div><div class="auth-sub">Step 2 of 4 • {email_norm}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="auth-heading">{"Sign In" if existing else "Create Password"}</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(f'<div class="auth-sub">{email_norm}</div>', unsafe_allow_html=True)
         pwd = st.text_input("Password", type="password", placeholder="Enter password")
+
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
                 if not (pwd or ""):
@@ -1304,6 +1231,7 @@ if "google_user" not in st.session_state:
                         st.rerun()
                     else:
                         st.error(f"Could not send verification code: {err}")
+
         with st.container(key="auth_secondary_btn"):
             if st.button("Back", use_container_width=True):
                 st.session_state["auth_step"] = "email"
@@ -1311,8 +1239,10 @@ if "google_user" not in st.session_state:
 
     elif auth_step == "otp":
         email_norm = st.session_state.get("auth_email", "")
-        st.markdown(f'<div class="auth-title">Verification Code</div><div class="auth-sub">Step 3 of 4 • Sent to {email_norm}</div>', unsafe_allow_html=True)
-        code_input = st.text_input("Code", max_chars=6, placeholder="6-digit code")
+        st.markdown('<div class="auth-heading">Verification Code</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="auth-sub">Enter the 6-digit code sent to {email_norm}.</div>', unsafe_allow_html=True)
+        code_input = st.text_input("Verification Code", max_chars=6, placeholder="6-digit code")
+
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
                 if time.time() > st.session_state.get("auth_otp_exp", 0):
@@ -1322,6 +1252,7 @@ if "google_user" not in st.session_state:
                 else:
                     st.session_state["auth_step"] = "profile"
                     st.rerun()
+
         with st.container(key="auth_secondary_btn"):
             if st.button("Back", use_container_width=True):
                 st.session_state["auth_step"] = "password"
@@ -1329,9 +1260,11 @@ if "google_user" not in st.session_state:
 
     elif auth_step == "profile":
         email_norm = st.session_state.get("auth_email", "")
-        st.markdown('<div class="auth-title">Your Profile</div><div class="auth-sub">Step 4 of 4 • Complete your account details.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-heading">Your Name</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-sub">Enter your details to finish setup.</div>', unsafe_allow_html=True)
         first_name = st.text_input("First Name", placeholder="Required")
         last_name = st.text_input("Last Name", placeholder="Optional")
+
         with st.container(key="auth_primary_btn"):
             if st.button("Create Account", use_container_width=True):
                 fn = (first_name or "").strip()
@@ -1349,13 +1282,20 @@ if "google_user" not in st.session_state:
                         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     }
                     save_email_users(email_users)
-                    user_info = {"email": email_norm, "first_name": fn, "last_name": ln, "full_name": full_name, "picture": ""}
+                    user_info = {
+                        "email": email_norm,
+                        "first_name": fn,
+                        "last_name": ln,
+                        "full_name": full_name,
+                        "picture": "",
+                    }
                     st.session_state["google_user"] = user_info
                     record_login_event(user_info)
                     st.session_state["login_logged"] = True
                     for k in ("auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp"):
                         st.session_state.pop(k, None)
                     st.rerun()
+
         with st.container(key="auth_secondary_btn"):
             if st.button("Back", use_container_width=True):
                 st.session_state["auth_step"] = "otp"
@@ -1440,12 +1380,12 @@ def render_checkout_page():
     if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
         clean_cvv = re.sub(r"\D", "", cvv or "")
         if not card_holder.strip() or not is_valid_card_number(card_number) or not is_valid_expiry(expiry) or len(clean_cvv) not in (3, 4):
-            st.error("কার্ডের তথ্য ঠিকমতো দাও।")
+            st.error("Please enter valid card details.")
         else:
             days = CARD_PLAN_DURATIONS[duration_label]
             activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
             st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "Payment successfully")
+            st.session_state["status_toast"] = ("success", "Payment successful")
             st.rerun()
 
 
@@ -1476,32 +1416,70 @@ def render_premium_page():
             if code == PROMO_CODE_BLACK:
                 activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
                 st.session_state["active_page"] = "chat"
-                st.session_state["status_toast"] = ("success", "Payment successfully")
+                st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
             elif code == PROMO_CODE_BLUE:
                 activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
                 st.session_state["active_page"] = "chat"
-                st.session_state["status_toast"] = ("success", "Payment successfully")
+                st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
             else:
                 st.error("Invalid promo code.")
 
 
-def render_settings_page():
-    if st.button("← Back to Chat", key="back_to_chat_btn"):
+@st.dialog("Menu")
+def open_menu_dialog():
+    st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
+    st.caption(user_email)
+    st.divider()
+
+    cur_chats = st.session_state[chats_key]
+    cur_active = st.session_state[active_key]
+
+    if st.button("✨ New Chat", use_container_width=True):
+        st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    st.markdown("### ⚙️ Settings")
-    st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
-    st.caption(f"{user_email} • {user_plan.upper()}")
+    if st.button("🧹 Clear Chat", use_container_width=True):
+        clear_current_chat(user_id, cur_chats, cur_active)
+        st.session_state["status_toast"] = ("info", "Current chat cleared")
+        st.rerun()
 
-    theme_opts = ["Light", "Dark"]
-    cur_theme = user_settings.get("theme", "Light")
-    selected_theme = st.radio("Theme", theme_opts, index=theme_opts.index(cur_theme) if cur_theme in theme_opts else 0, horizontal=True)
-    if st.button("Save Theme", type="primary", use_container_width=True):
-        user_settings["theme"] = selected_theme
-        st.session_state["status_toast"] = ("success", "Theme updated")
+    if st.button("🗂️ Clear History", use_container_width=True):
+        if len(cur_chats) > 1 and cur_active in cur_chats:
+            del cur_chats[cur_active]
+            save_all_chats(user_id, cur_chats)
+            st.session_state[active_key] = next(iter(cur_chats))
+        else:
+            clear_current_chat(user_id, cur_chats, cur_active)
+        st.session_state["status_toast"] = ("info", "Chat history cleared")
+        st.rerun()
+
+    if not st.session_state.get("confirm_clear_all_history"):
+        if st.button("🗑️ Clear All History", use_container_width=True):
+            st.session_state["confirm_clear_all_history"] = True
+            st.rerun()
+    else:
+        st.warning("Delete all chat history?")
+        c_yes, c_no = st.columns(2)
+        with c_yes:
+            if st.button("Yes, Clear All", type="primary", use_container_width=True):
+                clear_all_chat_history(user_id)
+                st.session_state["confirm_clear_all_history"] = False
+                st.session_state["active_page"] = "chat"
+                st.session_state["status_toast"] = ("info", "All history cleared")
+                st.rerun()
+        with c_no:
+            if st.button("Cancel", use_container_width=True):
+                st.session_state["confirm_clear_all_history"] = False
+                st.rerun()
+
+    st.divider()
+
+    premium_label = "💎 Premium Active" if user_plan == "pro" else "👑 Try Premium"
+    if st.button(premium_label, use_container_width=True):
+        st.session_state["active_page"] = "premium"
         st.rerun()
 
     if st.button("🐞 Report Bug", use_container_width=True):
@@ -1510,46 +1488,6 @@ def render_settings_page():
 
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
-
-    render_admin_stats(user_email)
-
-
-@st.dialog(" ")
-def open_menu_dialog():
-    st.markdown(f'<div class="menu-brand-title">{AI_NAME}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="menu-user-sub">{user_full_name} • {user_plan.upper()}</div>', unsafe_allow_html=True)
-
-    cur_chats = st.session_state[chats_key]
-    cur_active = st.session_state[active_key]
-
-    st.markdown('<div class="menu-section-title">Chats</div>', unsafe_allow_html=True)
-    with st.container(key="menu_chats_box"):
-        for cid in reversed(list(cur_chats.keys())[-10:]):
-            item = cur_chats[cid]
-            title = item.get("title", "Chat")
-            prefix = "▸ " if cid == cur_active else ""
-            if st.button(f"{prefix}{title}", key=f"menu_hist_{user_id}_{cid}", use_container_width=True):
-                st.session_state[active_key] = cid
-                st.session_state["active_page"] = "chat"
-                st.rerun()
-
-    st.divider()
-    b1, b2, b3 = st.columns([0.18, 0.44, 0.38], vertical_alignment="center")
-    with b1:
-        if st.button("⚙️", key="menu_settings_icon", help="Settings"):
-            st.session_state["active_page"] = "settings"
-            st.rerun()
-    with b2:
-        with st.container(key="menu_upgrade_btn"):
-            if st.button("✨ Upgrade", use_container_width=True):
-                st.session_state["active_page"] = "premium"
-                st.rerun()
-    with b3:
-        with st.container(key="menu_chat_btn"):
-            if st.button("✎ Chat", use_container_width=True):
-                st.session_state[active_key] = create_new_chat(user_id, cur_chats)
-                st.session_state["active_page"] = "chat"
-                st.rerun()
 
 
 @st.dialog("Send Image or Document")
@@ -1584,22 +1522,22 @@ def open_voice_dialog():
             st.rerun()
 
 
-@st.dialog("🐞 Report Bug to Admin")
+@st.dialog("🐞 Report Bug")
 def open_bug_report_dialog():
-    area = st.selectbox("কোথায় ত্রুটি হয়েছে?", ["Chat / AI Reply", "Image / Homework Solver", "Login / OTP", "UI / Menu", "Other"])
-    details = st.text_area("ত্রুটির বিবরণ লিখো", height=120)
+    area = st.selectbox("Where did the issue occur?", ["Chat / AI Reply", "Image / Homework Solver", "Login / OTP", "UI / Menu", "Other"])
+    details = st.text_area("Describe the issue", height=120)
     if st.button("Save Report", type="primary", use_container_width=True):
         if not (details or "").strip():
-            st.error("আগে ত্রুটির বিবরণ লিখো।")
+            st.error("Please describe the issue first.")
         else:
             save_bug_report(user_email, user_full_name, area, details)
             st.session_state["open_bug_dialog"] = False
             st.session_state["status_toast"] = ("success", "Bug report saved")
             st.rerun()
-    st.link_button("✉️ Email Admin", build_mailto_link(f"[Thara AI Bug] {area}", details or ""), use_container_width=True)
+    st.link_button("✉️ Email Support", build_mailto_link(f"[Thara AI Bug] {area}", details or ""), use_container_width=True)
 
 
-if st.button("⋮", key="open_menu_btn", help="Menu & History"):
+if st.button("⋮", key="open_menu_btn", help="Menu"):
     open_menu_dialog()
 
 if st.session_state.get("open_bug_dialog"):
@@ -1618,10 +1556,6 @@ if active_page == "premium":
 if active_page == "checkout":
     st.markdown('<div class="hide-pill page-mode checkout-page"></div>', unsafe_allow_html=True)
     render_checkout_page()
-    st.stop()
-if active_page == "settings":
-    st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
-    render_settings_page()
     st.stop()
 
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
