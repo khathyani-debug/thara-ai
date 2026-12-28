@@ -385,7 +385,6 @@ def get_fb_badge_svg(badge_color: str) -> str:
     }
     fill_main, fill_shadow, title_text = palette[norm]
 
-    # 12-point scalloped/rosette badge matching Facebook Verified style
     rosette_path = (
         "M12 1.6l2.35 1.85 2.95-.42 1.25 2.72 2.72 1.25-.42 2.95L22.4 12l-1.85 2.35.42 2.95-2.72 1.25-1.25 2.72-2.95-.42L12 22.4l-2.35-1.85-2.95.42-1.25-2.72-2.72-1.25.42-2.95L1.6 12l1.85-2.35-.42-2.95 2.72-1.25 1.25-2.72 2.95.42L12 1.6z"
     )
@@ -568,20 +567,17 @@ def get_bug_reports_file() -> str:
     return os.path.join(USAGE_DIR, "bug_reports.json")
 
 
-def load_bug_reports() -> list[dict]:
-    path = get_bug_reports_file()
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
 def save_bug_report(reporter_email: str, reporter_name: str, area: str, details: str) -> dict:
-    reports = load_bug_reports()
+    path = get_bug_reports_file()
+    reports = []
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    reports = data
+        except Exception:
+            reports = []
     entry = {
         "id": str(uuid.uuid4())[:8],
         "email": (reporter_email or "").strip().lower(),
@@ -592,7 +588,7 @@ def save_bug_report(reporter_email: str, reporter_name: str, area: str, details:
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
     reports.append(entry)
-    with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(reports, f, ensure_ascii=False, indent=2)
     return entry
 
@@ -855,7 +851,7 @@ def record_login_event(user_info: dict) -> None:
 
 
 def logout_user() -> None:
-    for k in [k for k in st.session_state.keys() if k.startswith(("chats_", "active_chat_", "settings_"))]:
+    for k in [k for k in st.session_state.keys() if k.startswith(("chats_", "active_chat_", "settings_", "fresh_session_"))]:
         del st.session_state[k]
     for k in [
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
@@ -1341,7 +1337,7 @@ user_email = (google_user.get("email") or "").strip().lower()
 if is_user_blocked(user_email) and not is_admin_user(user_email):
     render_logo(AI_NAME)
     st.error("🚫 Your account has been blocked by the administrator.")
-    if st.button("Logout", use_container_width=True):
+    if st.button("🚪 Logout", use_container_width=True):
         logout_user()
     st.stop()
 
@@ -1362,9 +1358,17 @@ media_dir = get_user_media_dir(user_id)
 
 chats_key = f"chats_{user_id}"
 active_key = f"active_chat_{user_id}"
+fresh_key = f"fresh_session_{user_id}"
 
 if chats_key not in st.session_state:
     st.session_state[chats_key] = load_all_chats(user_id)
+
+# Always open a fresh New Chat on login (without showing old chat messages first)
+if not st.session_state.get(fresh_key):
+    new_id = create_new_chat(user_id, st.session_state[chats_key])
+    st.session_state[active_key] = new_id
+    st.session_state[fresh_key] = True
+
 if not st.session_state[chats_key]:
     first_id = create_new_chat(user_id, st.session_state[chats_key])
     st.session_state[active_key] = first_id
@@ -1399,7 +1403,6 @@ def render_checkout_page():
 
     st.markdown("### 💳 Purchase Premium")
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
-    selected_badge = st.selectbox("Badge Color", BADGE_OPTIONS, index=0)
     card_type = st.selectbox("Card Type", CARD_OPTIONS)
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
     card_number = st.text_input("Card Number", placeholder="", max_chars=25)
@@ -1415,8 +1418,7 @@ def render_checkout_page():
             st.error("Please enter valid card details.")
         else:
             days = CARD_PLAN_DURATIONS[duration_label]
-            badge_norm = normalize_badge_color(selected_badge)
-            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", badge_norm, days, duration_label)
+            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
             st.session_state["active_page"] = "chat"
             st.session_state["status_toast"] = ("success", "Payment successful")
             st.rerun()
@@ -1431,14 +1433,6 @@ def render_premium_page():
     if user_plan == "pro":
         st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
         st.caption(user_email)
-        new_badge = st.selectbox("Change Verified Badge", BADGE_OPTIONS, index=BADGE_OPTIONS.index(user_badge.capitalize()))
-        if st.button("Save Badge", use_container_width=True):
-            sub_cur = load_subscriptions().get(user_email, {})
-            days_left = int(sub_cur.get("duration_days") or 30)
-            label_left = str(sub_cur.get("duration_label") or "30 Days")
-            activate_pro_subscription(user_email, str(sub_cur.get("source") or "MANUAL"), normalize_badge_color(new_badge), days_left, label_left)
-            st.session_state["status_toast"] = ("success", "Badge updated")
-            st.rerun()
         if st.button("Cancel Premium", key="cancel_pro_btn"):
             cancel_pro_subscription(user_email)
             st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
@@ -1450,19 +1444,17 @@ def render_premium_page():
         st.rerun()
 
     st.divider()
-    promo_badge = st.selectbox("Badge Color (Optional)", BADGE_OPTIONS, index=0, key="promo_badge_select")
     promo_input = st.text_input("Enter promo code", placeholder="", label_visibility="collapsed", key="promo_code_input")
     with st.container(key="apply_promo_btn"):
         if st.button("Apply Promo Code", disabled=not (promo_input or "").strip(), use_container_width=True):
             code = promo_input.strip()
-            chosen_badge = normalize_badge_color(promo_badge)
             if code == PROMO_CODE_BLACK:
-                activate_pro_subscription(user_email, PROMO_CODE_BLACK, chosen_badge or "black", PROMO_BLACK_DAYS, "15 Days")
+                activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
                 st.session_state["active_page"] = "chat"
                 st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
             elif code == PROMO_CODE_BLUE:
-                activate_pro_subscription(user_email, PROMO_CODE_BLUE, chosen_badge or "blue", PROMO_BLUE_DAYS, "1 Month")
+                activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
                 st.session_state["active_page"] = "chat"
                 st.session_state["status_toast"] = ("success", "Payment successful")
                 st.rerun()
@@ -1483,14 +1475,14 @@ def open_menu_dialog():
     cur_active = st.session_state[active_key]
 
     # 1. Try Premium (Red)
-    premium_label = "💎 Premium Active" if user_plan == "pro" else "Try Premium"
+    premium_label = "💎 Premium Active" if user_plan == "pro" else "👑 Try Premium"
     with st.container(key="menu_premium_btn"):
         if st.button(premium_label, use_container_width=True):
             st.session_state["active_page"] = "premium"
             st.rerun()
 
-    # 2. Settings (includes PRO badge assignment selector)
-    if st.button("Settings", use_container_width=True):
+    # 2. Settings (Admin-only badge selection for granting PRO)
+    if st.button("⚙️ Settings", use_container_width=True):
         st.session_state["show_menu_settings"] = not st.session_state.get("show_menu_settings", False)
         st.rerun()
 
@@ -1515,7 +1507,7 @@ def open_menu_dialog():
             apply_theme_css(theme_choice)
 
             if is_admin_user(user_email):
-                st.markdown("**Grant PRO to User**")
+                st.markdown("**Grant PRO to User (Admin)**")
                 target_email = st.text_input("Target Email", placeholder="user@example.com", key="grant_pro_email")
                 target_badge = st.selectbox("Select Badge", BADGE_OPTIONS, index=0, key="grant_pro_badge")
                 target_days = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()), index=2, key="grant_pro_days")
@@ -1532,25 +1524,29 @@ def open_menu_dialog():
                         st.success(f"PRO ({target_badge}) assigned to {norm_target}")
 
     # 3. Report Bug / Contact Admin
-    if st.button("Report Bug / Contact Admin", use_container_width=True):
+    if st.button("🐞 Report Bug / Contact Admin", use_container_width=True):
         st.session_state["open_bug_dialog"] = True
         st.rerun()
 
+    # 4. Logout directly under Report Bug / Contact Admin
+    if st.button("🚪 Logout", use_container_width=True):
+        logout_user()
+
     st.divider()
 
-    # Middle actions (Clear History removed)
+    # Middle actions (no Clear History button)
     if st.button("+ New Chat", use_container_width=True):
         st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    if st.button("Clear This Chat", use_container_width=True):
+    if st.button("🧹 Clear This Chat", use_container_width=True):
         clear_current_chat(user_id, cur_chats, cur_active)
         st.session_state["status_toast"] = ("info", "Current chat cleared")
         st.rerun()
 
     if not st.session_state.get("confirm_clear_all_history"):
-        if st.button("Clear All History", use_container_width=True):
+        if st.button("🗑️ Clear All History", use_container_width=True):
             st.session_state["confirm_clear_all_history"] = True
             st.rerun()
     else:
@@ -1570,35 +1566,43 @@ def open_menu_dialog():
 
     st.divider()
 
-    # Saved chats list (each chat separate)
+    # Saved chats list (clean buttons, no X icons)
     st.caption("Saved Chats")
-    chat_items = list(cur_chats.items())
+    chat_items = [
+        (cid, cdata) for cid, cdata in cur_chats.items()
+        if (cdata.get("messages") or []) or cid == cur_active
+    ]
     chat_items.sort(key=lambda kv: kv[1].get("updated_at", ""), reverse=True)
 
     for cid, cdata in chat_items:
         title = (cdata.get("title") or "New Chat").strip()
         marker = "• " if cid == cur_active else ""
-        col_chat, col_del = st.columns([0.84, 0.16])
-        with col_chat:
-            if st.button(f"{marker}{title}", key=f"open_chat_{cid}", use_container_width=True):
-                st.session_state[active_key] = cid
-                st.session_state["active_page"] = "chat"
-                st.rerun()
-        with col_del:
-            if st.button("✕", key=f"del_chat_{cid}", help="Delete this chat"):
-                if len(cur_chats) > 1 and cid in cur_chats:
-                    del cur_chats[cid]
-                    save_all_chats(user_id, cur_chats)
-                    if st.session_state[active_key] == cid:
-                        st.session_state[active_key] = next(iter(cur_chats))
-                else:
-                    clear_current_chat(user_id, cur_chats, cid)
-                st.rerun()
+        if st.button(f"{marker}{title}", key=f"open_chat_{cid}", use_container_width=True):
+            st.session_state[active_key] = cid
+            st.session_state["active_page"] = "chat"
+            st.rerun()
 
-    st.divider()
-
-    if st.button("Logout", use_container_width=True):
-        logout_user()
+    removable = {
+        cid: (cdata.get("title") or "New Chat").strip()
+        for cid, cdata in cur_chats.items()
+        if (cdata.get("messages") or [])
+    }
+    if removable:
+        st.caption("Remove a saved chat")
+        remove_cid = st.selectbox(
+            "Select chat to remove",
+            options=list(removable.keys()),
+            format_func=lambda k: removable[k],
+            label_visibility="collapsed",
+            key="remove_saved_chat_select",
+        )
+        if st.button("Remove", use_container_width=True):
+            if remove_cid in cur_chats:
+                del cur_chats[remove_cid]
+                save_all_chats(user_id, cur_chats)
+                if st.session_state[active_key] == remove_cid:
+                    st.session_state[active_key] = create_new_chat(user_id, cur_chats)
+            st.rerun()
 
 
 @st.dialog("Send Image or Document")
