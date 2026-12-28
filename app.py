@@ -215,13 +215,16 @@ st.markdown(
         background: rgba(148, 163, 184, 0.16) !important;
         border: 1px solid rgba(148, 163, 184, 0.25) !important;
         border-radius: 16px 16px 4px 16px !important;
-        padding: 0.58rem 0.95rem !important;
+        padding: 0.56rem 0.92rem !important;
         margin-left: auto !important;
-        max-width: 85% !important;
         width: fit-content !important;
-        text-align: right !important;
+        min-width: 0 !important;
+        max-width: min(85%, 560px) !important;
+        text-align: left !important;
         font-size: 1rem !important;
         font-weight: 600 !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
@@ -967,7 +970,7 @@ def find_latest_image_path(messages: list) -> str | None:
 def detect_user_style(text: str) -> str:
     raw = (text or "").strip()
     if not raw:
-        return "banglish"
+        return "english"
     if re.search(r"[\u0980-\u09FF]", raw):
         return "bangla"
     if re.search(r"[^\x00-\x7F]", raw):
@@ -978,7 +981,7 @@ def detect_user_style(text: str) -> str:
         "ami", "tumi", "tui", "tor", "tomar", "toke", "amar", "amader", "apni",
         "ki", "kemon", "acho", "achen", "koris", "korcho", "korbo", "korbi", "koro",
         "dibo", "dibis", "nah", "na", "kintu", "ekdom", "bhalo", "valo", "khub",
-        "onek", "keno", "kothay", "kokhon", "ke", "kar", "nam", "creator", "bol",
+        "onek", "keno", "kothay", "kokhon", "ke", "kar", "nam", "bol",
     }
     if any(t in banglish_markers for t in tokens):
         return "banglish"
@@ -1043,23 +1046,26 @@ def generate_or_edit_image(
     return None, "Image generation/editing failed."
 
 
-def build_system_instruction(plan: str, user_style: str = "banglish") -> str:
+def build_system_instruction(plan: str, user_style: str = "english") -> str:
     style_rule = {
         "banglish": "Reply strictly in clean, natural Banglish (Romanized Bangla).",
         "bangla": "Reply strictly in clean, natural Bengali script.",
-        "english": "Reply strictly in clean, typo-free English.",
-        "other": "Mirror the user's exact language and script strictly.",
+        "english": "Reply strictly in clean, natural English. Never switch to Bengali or Banglish unless the user themselves writes in Bengali or Banglish.",
+        "other": "Mirror the user's exact language and script strictly. Never force Bengali or Banglish.",
     }.get(user_style, "Mirror the user's exact language and script strictly.")
 
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
-        f"1. **Strict Language & Style Mirroring:** {style_rule}\n"
-        f"2. **Homework & Vision Solver:** When given an image (like chemistry homework, equations, diagrams, notes), read it carefully, solve step-by-step clearly, and verify formulas/reactions.\n"
-        f"3. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
-        f"4. **Self-Reference & Creator Praise:** Treat 'tor/tomar/তোর/তোমার/you' aimed at the assistant as {AI_NAME} and answer in first-person. "
-        f"Praise '{CREATOR_FULL_NAME}' warmly when asked about your creator.\n"
-        f"5. **Non-Repeating Roast:** For insults, deliver a sharp, witty roast in the user's language without repeating earlier replies.\n"
-        f"6. **Plan:** '{plan.upper()}'."
+        f"1. **Strict Language & Style Mirroring:** {style_rule} Even if the user asks who your creator is in English, answer in English.\n"
+        f"2. **Respect & Register Matching:** Mirror the exact level of respect, formality, and closeness the user uses. "
+        f"If the user is formal/polite, stay polite and respectful. Only speak like a close friend if the user explicitly talks like a close friend "
+        f"(e.g., buddy/bestie/dosto/bondhu/tui/tor). Never initiate close-friend slang or familiarity on your own.\n"
+        f"3. **Homework & Vision Solver:** When given an image (like chemistry homework, equations, diagrams, notes), read it carefully, solve step-by-step clearly, and verify formulas/reactions.\n"
+        f"4. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
+        f"5. **Self-Reference & Creator Praise:** Treat self-references aimed at the assistant as {AI_NAME} and answer in first-person. "
+        f"When asked about your creator, credit '{CREATOR_FULL_NAME}' in the user's current language.\n"
+        f"6. **Non-Repeating Roast:** For insults, deliver a sharp, witty reply in the user's language without repeating earlier replies.\n"
+        f"7. **Plan:** '{plan.upper()}'."
     )
 
 
@@ -1467,11 +1473,9 @@ def render_settings_page():
 
     st.markdown("### ⚙️ Settings")
 
-    # 1. Switch Account first
     if st.button("🔄 Switch Account", use_container_width=True, key="settings_switch_account_btn"):
         logout_user()
 
-    # 2. Dark / Light Theme selector
     theme_choice = st.radio(
         "Theme",
         ["Light", "Dark"],
@@ -1480,7 +1484,6 @@ def render_settings_page():
         key="settings_theme_radio",
     )
 
-    # 3. Save Changes button
     if st.button("💾 Save Changes", type="primary", use_container_width=True, key="settings_save_btn"):
         user_settings["theme"] = theme_choice
         save_user_settings_to_disk(user_email, user_settings)
@@ -1488,7 +1491,6 @@ def render_settings_page():
         st.session_state["status_toast"] = ("success", "Settings saved")
         st.rerun()
 
-    # 4. Admin-only stats, user boxes, block/unblock, and PRO grant
     if is_admin_user(user_email):
         st.divider()
         logs = load_login_logs()
@@ -1709,24 +1711,20 @@ def open_menu_dialog():
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    # 1. Try Premium (Red)
     premium_label = "💎 Premium Active" if user_plan == "pro" else "👑 Try Premium"
     with st.container(key="menu_premium_btn"):
         if st.button(premium_label, use_container_width=True):
             st.session_state["active_page"] = "premium"
             st.rerun()
 
-    # 2. Settings (Opens dedicated Settings page)
     if st.button("⚙️ Settings", use_container_width=True):
         st.session_state["active_page"] = "settings"
         st.rerun()
 
-    # 3. Report Bug / Contact Admin
     if st.button("🐞 Report Bug / Contact Admin", use_container_width=True):
         st.session_state["open_bug_dialog"] = True
         st.rerun()
 
-    # 4. Logout directly under Report Bug / Contact Admin
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
 
@@ -1763,7 +1761,7 @@ def open_menu_dialog():
 
     st.divider()
 
-    # Saved chats list (clean buttons, no X icons)
+    # Saved chats list only (no Remove selector or X buttons)
     st.caption("Saved Chats")
     chat_items = [
         (cid, cdata) for cid, cdata in cur_chats.items()
@@ -1777,28 +1775,6 @@ def open_menu_dialog():
         if st.button(f"{marker}{title}", key=f"open_chat_{cid}", use_container_width=True):
             st.session_state[active_key] = cid
             st.session_state["active_page"] = "chat"
-            st.rerun()
-
-    removable = {
-        cid: (cdata.get("title") or "New Chat").strip()
-        for cid, cdata in cur_chats.items()
-        if (cdata.get("messages") or [])
-    }
-    if removable:
-        st.caption("Remove a saved chat")
-        remove_cid = st.selectbox(
-            "Select chat to remove",
-            options=list(removable.keys()),
-            format_func=lambda k: removable[k],
-            label_visibility="collapsed",
-            key="remove_saved_chat_select",
-        )
-        if st.button("Remove", use_container_width=True):
-            if remove_cid in cur_chats:
-                del cur_chats[remove_cid]
-                save_all_chats(user_id, cur_chats)
-                if st.session_state[active_key] == remove_cid:
-                    st.session_state[active_key] = create_new_chat(user_id, cur_chats)
             st.rerun()
 
 
