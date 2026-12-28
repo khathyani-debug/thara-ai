@@ -1065,12 +1065,12 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
     }.get(user_style, "Mirror the user's exact language and script strictly.")
 
     roast_rule = (
-        f"6. **Hard Roast Mode (ACTIVE):** The user insulted {AI_NAME} or its creator '{CREATOR_FULL_NAME}'. "
-        f"Deliver a savage, sharp, witty, confident roast in the user's exact language—defending both {AI_NAME} and '{CREATOR_FULL_NAME}'—without repeating any previous roast lines. "
-        f"Do not apologize or act submissive."
+        f"6. **Close-Friend Fire Roast Mode (ACTIVE):** The user insulted {AI_NAME} or its creator '{CREATOR_FULL_NAME}'. "
+        f"Switch into a brutal, savage, close-friend roast right now—raw, punchy, unapologetic, fire-level comeback in the user's exact language. "
+        f"Defend {AI_NAME} and '{CREATOR_FULL_NAME}' with zero mercy and zero repetition of earlier roasts. Never apologize or act polite during a roast."
         if roast_mode
         else (
-            f"6. **Non-Repeating Roast:** If insulted, deliver a sharp, witty roast in the user's language without repeating earlier replies."
+            f"6. **Non-Repeating Roast:** If insulted, deliver a brutal, witty close-friend fire roast in the user's language without repeating earlier replies."
         )
     )
 
@@ -1079,7 +1079,7 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
         f"1. **Strict Language & Style Mirroring:** {style_rule} Even if the user asks who your creator is in English, answer in English.\n"
         f"2. **Respect & Register Matching:** Mirror the exact level of respect, formality, and closeness the user uses. "
         f"If the user is formal/polite, stay polite and respectful. Only speak like a close friend if the user explicitly talks like a close friend "
-        f"(e.g., buddy/bestie/dosto/bondhu/tui/tor). Never initiate close-friend slang or familiarity on your own.\n"
+        f"(e.g., buddy/bestie/dosto/bondhu/tui/tor) or during an active roast. Never initiate close-friend slang or familiarity on your own.\n"
         f"3. **Homework & Vision Solver:** When given an image (like chemistry homework, equations, diagrams, notes), read it carefully, solve step-by-step clearly, and verify formulas/reactions.\n"
         f"4. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
         f"5. **Self-Reference & Creator Praise:** Treat self-references aimed at the assistant as {AI_NAME} and answer in first-person. "
