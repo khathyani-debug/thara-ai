@@ -855,8 +855,9 @@ def logout_user() -> None:
         del st.session_state[k]
     for k in [
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
-        "pending_turn", "confirm_clear_all_history", "active_page", "status_toast", "open_bug_dialog",
-        "auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp", "show_menu_settings",
+        "pending_turn", "confirm_clear_all_history", "confirm_cancel_premium", "active_page",
+        "status_toast", "open_bug_dialog", "auth_step", "auth_email", "auth_pwd_hash",
+        "auth_otp", "auth_otp_exp", "show_menu_settings",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1363,7 +1364,6 @@ fresh_key = f"fresh_session_{user_id}"
 if chats_key not in st.session_state:
     st.session_state[chats_key] = load_all_chats(user_id)
 
-# Always open a fresh New Chat on login (without showing old chat messages first)
 if not st.session_state.get(fresh_key):
     new_id = create_new_chat(user_id, st.session_state[chats_key])
     st.session_state[active_key] = new_id
@@ -1433,10 +1433,25 @@ def render_premium_page():
     if user_plan == "pro":
         st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
         st.caption(user_email)
+
         if st.button("Cancel Premium", key="cancel_pro_btn"):
-            cancel_pro_subscription(user_email)
-            st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
+            st.session_state["confirm_cancel_premium"] = True
             st.rerun()
+
+        if st.session_state.get("confirm_cancel_premium"):
+            with st.container(border=True):
+                st.warning("Are you sure you want to cancel your Premium subscription?")
+                c_confirm, c_cancel = st.columns(2)
+                with c_confirm:
+                    if st.button("Confirm", type="primary", use_container_width=True, key="confirm_cancel_pro_btn"):
+                        cancel_pro_subscription(user_email)
+                        st.session_state["confirm_cancel_premium"] = False
+                        st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
+                        st.rerun()
+                with c_cancel:
+                    if st.button("Cancel", use_container_width=True, key="dismiss_cancel_pro_btn"):
+                        st.session_state["confirm_cancel_premium"] = False
+                        st.rerun()
         return
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
