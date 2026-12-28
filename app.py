@@ -25,6 +25,7 @@ HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
 USAGE_DIR = "user_usage"
 EMAIL_USERS_FILE = os.path.join(USAGE_DIR, "email_users.json")
+USER_SETTINGS_FILE = os.path.join(USAGE_DIR, "user_settings.json")
 
 PROMO_CODE_BLACK = "NTX-khathyani"
 PROMO_CODE_BLUE = "MAHAMAYA"
@@ -421,11 +422,46 @@ def get_default_settings() -> dict:
     return {"theme": "Light", "temperature": 0.8}
 
 
-def get_user_settings(user_id: str) -> dict:
+def load_saved_user_settings_map() -> dict:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    if not os.path.exists(USER_SETTINGS_FILE):
+        return {}
+    try:
+        with open(USER_SETTINGS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_user_settings_to_disk(user_email: str, settings: dict) -> None:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    norm = (user_email or "").strip().lower()
+    if not norm:
+        return
+    data = load_saved_user_settings_map()
+    data[norm] = {
+        "theme": settings.get("theme", "Light"),
+        "temperature": float(settings.get("temperature", 0.8)),
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    with open(USER_SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def get_user_settings(user_id: str, user_email: str = "") -> dict:
     key = f"settings_{user_id}"
     defaults = get_default_settings()
     if key not in st.session_state:
-        st.session_state[key] = defaults.copy()
+        disk_map = load_saved_user_settings_map()
+        saved = disk_map.get((user_email or "").strip().lower(), {})
+        merged = defaults.copy()
+        if isinstance(saved, dict):
+            if saved.get("theme") in ("Light", "Dark"):
+                merged["theme"] = saved["theme"]
+            if isinstance(saved.get("temperature"), (int, float)):
+                merged["temperature"] = float(saved["temperature"])
+        st.session_state[key] = merged
     else:
         for k, v in defaults.items():
             st.session_state[key].setdefault(k, v)
@@ -660,6 +696,15 @@ def get_user_subscription(email: str) -> dict:
         badge = normalize_badge_color(entry.get("badge") or "blue")
         return {"plan": "pro", "badge": badge, "expired": False}
     return {"plan": "free", "badge": "blue", "expired": False}
+
+
+def count_active_pro_users(subs_map: dict) -> int:
+    total = 0
+    for em, entry in subs_map.items():
+        if isinstance(entry, dict) and entry.get("plan") == "pro":
+            if get_user_subscription(em).get("plan") == "pro":
+                total += 1
+    return total
 
 
 def activate_pro_subscription(email: str, source: str, badge_color: str, duration_days: int, duration_label: str) -> None:
@@ -1368,7 +1413,7 @@ if not st.session_state.get("login_logged"):
 user_full_name = google_user.get("full_name") or user_email
 user_id = email_to_google_key(user_email)
 
-user_settings = get_user_settings(user_id)
+user_settings = get_user_settings(user_id, user_email)
 apply_theme_css(user_settings.get("theme", "Light"))
 
 sub_info = get_user_subscription(user_email)
@@ -1422,42 +1467,87 @@ def render_settings_page():
 
     st.markdown("### ⚙️ Settings")
 
+    # 1. Switch Account first
+    if st.button("🔄 Switch Account", use_container_width=True, key="settings_switch_account_btn"):
+        logout_user()
+
+    # 2. Dark / Light Theme selector
+    theme_choice = st.radio(
+        "Theme",
+        ["Light", "Dark"],
+        index=0 if user_settings.get("theme", "Light") == "Light" else 1,
+        horizontal=True,
+        key="settings_theme_radio",
+    )
+
+    # 3. Save Changes button
+    if st.button("💾 Save Changes", type="primary", use_container_width=True, key="settings_save_btn"):
+        user_settings["theme"] = theme_choice
+        save_user_settings_to_disk(user_email, user_settings)
+        apply_theme_css(theme_choice)
+        st.session_state["status_toast"] = ("success", "Settings saved")
+        st.rerun()
+
+    # 4. Admin-only stats, user boxes, block/unblock, and PRO grant
     if is_admin_user(user_email):
+        st.divider()
         logs = load_login_logs()
         email_users = load_email_users()
         blocked_map = load_blocked_users()
         subs_map = load_subscriptions()
 
-        unique_emails = set(email_users.keys())
-        for entry in logs:
-            em = (entry.get("email") or "").strip().lower()
-            if em:
-                unique_emails.add(em)
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        logins_today = sum(
+            1 for item in logs
+            if str(item.get("logged_in_at", "")).startswith(today_str)
+        )
 
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Total Users", len(unique_emails))
-        c2.metric("Total Logins", len(logs))
-        c3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
-
-        st.divider()
-        st.markdown("#### 📋 User Login History")
-        if logs:
-            rows = [
-                {
-                    "Name": item.get("full_name", ""),
-                    "Email": item.get("email", ""),
-                    "Login Time": item.get("logged_in_at", ""),
-                    "Status": "Blocked" if is_user_blocked(item.get("email", "")) else "Active",
+        user_summary: dict[str, dict] = {}
+        for em, info in email_users.items():
+            norm = (em or "").strip().lower()
+            if norm:
+                user_summary[norm] = {
+                    "email": norm,
+                    "name": info.get("full_name") or norm,
+                    "last_login": info.get("created_at", "-"),
+                    "login_count": 0,
                 }
-                for item in reversed(logs[-100:])
-            ]
-            st.dataframe(rows, use_container_width=True, hide_index=True)
-        else:
-            st.info("No login history recorded yet.")
+
+        for item in logs:
+            norm = (item.get("email") or "").strip().lower()
+            if not norm:
+                continue
+            entry = user_summary.setdefault(
+                norm,
+                {
+                    "email": norm,
+                    "name": item.get("full_name") or norm,
+                    "last_login": "-",
+                    "login_count": 0,
+                },
+            )
+            if item.get("full_name"):
+                entry["name"] = item["full_name"]
+            entry["login_count"] += 1
+            ts = item.get("logged_in_at") or "-"
+            if entry["last_login"] == "-" or ts >= entry["last_login"]:
+                entry["last_login"] = ts
+
+        blocked_count = sum(
+            1 for v in blocked_map.values()
+            if isinstance(v, dict) and v.get("blocked")
+        )
+        pro_count = count_active_pro_users(subs_map)
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Total Users", len(user_summary))
+        m2.metric("Logins Today", logins_today)
+        m3.metric("Blocked Users", blocked_count)
+        m4.metric("PRO Users", pro_count)
 
         st.divider()
         st.markdown("#### 🛡️ Block / Unblock User")
-        known_emails = sorted(unique_emails) if unique_emails else []
+        known_emails = sorted(user_summary.keys())
         selected_block_email = st.selectbox(
             "Select User Email",
             options=[""] + known_emails,
@@ -1470,12 +1560,12 @@ def render_settings_page():
         with b_col1:
             if st.button("🚫 Block User", type="primary", use_container_width=True, disabled=not target_block_email):
                 set_user_blocked(target_block_email, True)
-                st.success(f"Blocked {target_block_email}")
+                st.session_state["status_toast"] = ("info", f"Blocked {target_block_email}")
                 st.rerun()
         with b_col2:
             if st.button("✅ Unblock User", use_container_width=True, disabled=not target_block_email):
                 set_user_blocked(target_block_email, False)
-                st.success(f"Unblocked {target_block_email}")
+                st.session_state["status_toast"] = ("success", f"Unblocked {target_block_email}")
                 st.rerun()
 
         st.divider()
@@ -1497,41 +1587,33 @@ def render_settings_page():
         if st.button("Activate PRO for User", type="primary", use_container_width=True, disabled=not target_pro_email):
             days = CARD_PLAN_DURATIONS[pro_duration]
             activate_pro_subscription(target_pro_email, "ADMIN_GRANT", normalize_badge_color(pro_badge), days, pro_duration)
-            st.success(f"Activated {pro_duration} PRO ({pro_badge}) for {target_pro_email}")
+            st.session_state["status_toast"] = ("success", f"PRO ({pro_badge}) activated for {target_pro_email}")
             st.rerun()
 
-        if subs_map:
-            st.caption("Current Subscriptions")
-            sub_rows = [
-                {
-                    "Email": em,
-                    "Plan": info.get("plan", "free").upper(),
-                    "Badge": info.get("badge", "-"),
-                    "Duration": info.get("duration_label", "-"),
-                }
-                for em, info in subs_map.items()
-                if isinstance(info, dict) and info.get("plan") == "pro"
-            ]
-            if sub_rows:
-                st.dataframe(sub_rows, use_container_width=True, hide_index=True)
-
         st.divider()
-        if st.button("🔄 Switch Account", use_container_width=True):
-            logout_user()
-    else:
-        theme_choice = st.radio(
-            "Theme",
-            ["Light", "Dark"],
-            index=0 if user_settings.get("theme", "Light") == "Light" else 1,
-            horizontal=True,
-            key="user_theme_radio",
-        )
-        user_settings["theme"] = theme_choice
-        apply_theme_css(theme_choice)
-
-        st.divider()
-        if st.button("🔄 Switch Account", use_container_width=True):
-            logout_user()
+        st.markdown("#### 📦 User Details")
+        if user_summary:
+            ordered_users = sorted(
+                user_summary.values(),
+                key=lambda u: u.get("last_login", ""),
+                reverse=True,
+            )
+            for u in ordered_users:
+                em = u["email"]
+                u_sub = get_user_subscription(em)
+                u_is_pro = u_sub.get("plan") == "pro"
+                u_badge = u_sub.get("badge", "blue")
+                u_blocked = is_user_blocked(em)
+                with st.container(border=True):
+                    st.markdown(render_name_with_badge(u["name"], u_is_pro, u_badge), unsafe_allow_html=True)
+                    st.caption(f"Email: {em}")
+                    st.caption(
+                        f"Last Login: {u['last_login']}  |  Logins: {u['login_count']}  |  "
+                        f"Plan: {'PRO (' + u_badge.title() + ')' if u_is_pro else 'Free'}  |  "
+                        f"Status: {'Blocked' if u_blocked else 'Active'}"
+                    )
+        else:
+            st.info("No user login details recorded yet.")
 
 
 def render_checkout_page():
