@@ -938,6 +938,16 @@ def is_long_code_request(text: str) -> bool:
     return any(k in lowered for k in keywords)
 
 
+def is_insult_or_creator_attack(text: str) -> bool:
+    lowered = (text or "").lower()
+    patterns = [
+        r"\b(stupid|idiot|dumb|trash|garbage|useless|moron|loser|scam|fake|suck|sucks|f\*ck|fuck|bitch|shit)\b",
+        r"(বাজে|ফালতু|চোর|গাধা|বলদ|হারামি|শুয়োর|নর্দমা|কুকুর|অপদার্থ|ভুয়া|উল্টাপাল্টা|খচ্চর)",
+        r"(faltu|baje|bolod|gadha|chora|harami|bokachoda|faltu ai|bakwas)",
+    ]
+    return any(re.search(p, lowered) for p in patterns)
+
+
 def is_image_create_request(text: str) -> bool:
     lowered = (text or "").lower()
     patterns = [
@@ -1046,13 +1056,23 @@ def generate_or_edit_image(
     return None, "Image generation/editing failed."
 
 
-def build_system_instruction(plan: str, user_style: str = "english") -> str:
+def build_system_instruction(plan: str, user_style: str = "english", roast_mode: bool = False) -> str:
     style_rule = {
         "banglish": "Reply strictly in clean, natural Banglish (Romanized Bangla).",
         "bangla": "Reply strictly in clean, natural Bengali script.",
         "english": "Reply strictly in clean, natural English. Never switch to Bengali or Banglish unless the user themselves writes in Bengali or Banglish.",
         "other": "Mirror the user's exact language and script strictly. Never force Bengali or Banglish.",
     }.get(user_style, "Mirror the user's exact language and script strictly.")
+
+    roast_rule = (
+        f"6. **Hard Roast Mode (ACTIVE):** The user insulted {AI_NAME} or its creator '{CREATOR_FULL_NAME}'. "
+        f"Deliver a savage, sharp, witty, confident roast in the user's exact language—defending both {AI_NAME} and '{CREATOR_FULL_NAME}'—without repeating any previous roast lines. "
+        f"Do not apologize or act submissive."
+        if roast_mode
+        else (
+            f"6. **Non-Repeating Roast:** If insulted, deliver a sharp, witty roast in the user's language without repeating earlier replies."
+        )
+    )
 
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
@@ -1064,7 +1084,7 @@ def build_system_instruction(plan: str, user_style: str = "english") -> str:
         f"4. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
         f"5. **Self-Reference & Creator Praise:** Treat self-references aimed at the assistant as {AI_NAME} and answer in first-person. "
         f"When asked about your creator, credit '{CREATOR_FULL_NAME}' in the user's current language.\n"
-        f"6. **Non-Repeating Roast:** For insults, deliver a sharp, witty reply in the user's language without repeating earlier replies.\n"
+        f"{roast_rule}\n"
         f"7. **Plan:** '{plan.upper()}'."
     )
 
@@ -1761,7 +1781,6 @@ def open_menu_dialog():
 
     st.divider()
 
-    # Saved chats list only (no Remove selector or X buttons)
     st.caption("Saved Chats")
     chat_items = [
         (cid, cdata) for cid, cdata in cur_chats.items()
@@ -1897,7 +1916,8 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             messages.append(assistant_msg)
         else:
             user_style = detect_user_style(clean_text)
-            system_instruction = build_system_instruction(user_plan, user_style=user_style)
+            roast_mode = is_insult_or_creator_attack(clean_text)
+            system_instruction = build_system_instruction(user_plan, user_style=user_style, roast_mode=roast_mode)
 
             recent_messages = messages[-14:] if user_plan == "pro" else messages[-8:]
             history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
