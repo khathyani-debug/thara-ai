@@ -556,10 +556,37 @@ def load_blocked_users() -> dict:
         return {}
 
 
+def set_user_blocked(email: str, blocked: bool, reason: str = "") -> None:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return
+    path = get_blocked_users_file()
+    data = load_blocked_users()
+    data[normalized] = {
+        "blocked": bool(blocked),
+        "reason": reason.strip(),
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
 def is_user_blocked(email: str) -> bool:
     normalized = (email or "").strip().lower()
     entry = load_blocked_users().get(normalized)
     return isinstance(entry, dict) and bool(entry.get("blocked", False))
+
+
+def load_login_logs() -> list:
+    log_path = os.path.join(USAGE_DIR, "login_logs.json")
+    if not os.path.exists(log_path):
+        return []
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
 
 
 def get_bug_reports_file() -> str:
@@ -828,16 +855,7 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
 def record_login_event(user_info: dict) -> None:
     os.makedirs(USAGE_DIR, exist_ok=True)
     log_path = os.path.join(USAGE_DIR, "login_logs.json")
-    logs = []
-    if os.path.exists(log_path):
-        try:
-            with open(log_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list):
-                    logs = data
-        except Exception:
-            logs = []
-
+    logs = load_login_logs()
     email = (user_info.get("email") or "").strip().lower()
     logs.append({
         "user_key": email_to_google_key(email),
@@ -845,7 +863,6 @@ def record_login_event(user_info: dict) -> None:
         "full_name": user_info.get("full_name", ""),
         "logged_in_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     })
-
     with open(log_path, "w", encoding="utf-8") as f:
         json.dump(logs, f, ensure_ascii=False, indent=2)
 
@@ -857,7 +874,7 @@ def logout_user() -> None:
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
         "pending_turn", "confirm_clear_all_history", "confirm_cancel_premium", "active_page",
         "status_toast", "open_bug_dialog", "auth_step", "auth_email", "auth_pwd_hash",
-        "auth_otp", "auth_otp_exp", "show_menu_settings",
+        "auth_otp", "auth_otp_exp",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1338,6 +1355,8 @@ user_email = (google_user.get("email") or "").strip().lower()
 if is_user_blocked(user_email) and not is_admin_user(user_email):
     render_logo(AI_NAME)
     st.error("🚫 Your account has been blocked by the administrator.")
+    if st.button("🔄 Switch Account", use_container_width=True):
+        logout_user()
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
     st.stop()
@@ -1394,6 +1413,125 @@ def get_client(key: str):
 
 
 client = get_client(api_key)
+
+
+def render_settings_page():
+    if st.button("← Back to Chat", key="back_to_chat_btn"):
+        st.session_state["active_page"] = "chat"
+        st.rerun()
+
+    st.markdown("### ⚙️ Settings")
+
+    if is_admin_user(user_email):
+        logs = load_login_logs()
+        email_users = load_email_users()
+        blocked_map = load_blocked_users()
+        subs_map = load_subscriptions()
+
+        unique_emails = set(email_users.keys())
+        for entry in logs:
+            em = (entry.get("email") or "").strip().lower()
+            if em:
+                unique_emails.add(em)
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Total Users", len(unique_emails))
+        c2.metric("Total Logins", len(logs))
+        c3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
+
+        st.divider()
+        st.markdown("#### 📋 User Login History")
+        if logs:
+            rows = [
+                {
+                    "Name": item.get("full_name", ""),
+                    "Email": item.get("email", ""),
+                    "Login Time": item.get("logged_in_at", ""),
+                    "Status": "Blocked" if is_user_blocked(item.get("email", "")) else "Active",
+                }
+                for item in reversed(logs[-100:])
+            ]
+            st.dataframe(rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("No login history recorded yet.")
+
+        st.divider()
+        st.markdown("#### 🛡️ Block / Unblock User")
+        known_emails = sorted(unique_emails) if unique_emails else []
+        selected_block_email = st.selectbox(
+            "Select User Email",
+            options=[""] + known_emails,
+            key="admin_block_select",
+        )
+        custom_block_email = st.text_input("Or Enter Email Manually", placeholder="user@example.com", key="admin_block_custom")
+        target_block_email = (custom_block_email or selected_block_email or "").strip().lower()
+
+        b_col1, b_col2 = st.columns(2)
+        with b_col1:
+            if st.button("🚫 Block User", type="primary", use_container_width=True, disabled=not target_block_email):
+                set_user_blocked(target_block_email, True)
+                st.success(f"Blocked {target_block_email}")
+                st.rerun()
+        with b_col2:
+            if st.button("✅ Unblock User", use_container_width=True, disabled=not target_block_email):
+                set_user_blocked(target_block_email, False)
+                st.success(f"Unblocked {target_block_email}")
+                st.rerun()
+
+        st.divider()
+        st.markdown("#### 👑 Grant Premium (Admin)")
+        selected_pro_email = st.selectbox(
+            "Select User for PRO",
+            options=[""] + known_emails,
+            key="admin_pro_select",
+        )
+        custom_pro_email = st.text_input("Or Enter Email for PRO", placeholder="user@example.com", key="admin_pro_custom")
+        target_pro_email = (custom_pro_email or selected_pro_email or "").strip().lower()
+
+        p_col1, p_col2 = st.columns(2)
+        with p_col1:
+            pro_badge = st.selectbox("Badge Color", BADGE_OPTIONS, index=0, key="admin_pro_badge")
+        with p_col2:
+            pro_duration = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()), index=2, key="admin_pro_duration")
+
+        if st.button("Activate PRO for User", type="primary", use_container_width=True, disabled=not target_pro_email):
+            days = CARD_PLAN_DURATIONS[pro_duration]
+            activate_pro_subscription(target_pro_email, "ADMIN_GRANT", normalize_badge_color(pro_badge), days, pro_duration)
+            st.success(f"Activated {pro_duration} PRO ({pro_badge}) for {target_pro_email}")
+            st.rerun()
+
+        if subs_map:
+            st.caption("Current Subscriptions")
+            sub_rows = [
+                {
+                    "Email": em,
+                    "Plan": info.get("plan", "free").upper(),
+                    "Badge": info.get("badge", "-"),
+                    "Duration": info.get("duration_label", "-"),
+                }
+                for em, info in subs_map.items()
+                if isinstance(info, dict) and info.get("plan") == "pro"
+            ]
+            if sub_rows:
+                st.dataframe(sub_rows, use_container_width=True, hide_index=True)
+
+        st.divider()
+        if st.button("🔄 Switch Account", use_container_width=True):
+            logout_user()
+    else:
+        theme_choice = st.radio(
+            "Theme",
+            ["Light", "Dark"],
+            index=0 if user_settings.get("theme", "Light") == "Light" else 1,
+            horizontal=True,
+            key="user_theme_radio",
+        )
+        user_settings["theme"] = theme_choice
+        apply_theme_css(theme_choice)
+
+        st.divider()
+        if st.button("🔄 Switch Account", use_container_width=True):
+            logout_user()
 
 
 def render_checkout_page():
@@ -1496,47 +1634,10 @@ def open_menu_dialog():
             st.session_state["active_page"] = "premium"
             st.rerun()
 
-    # 2. Settings (Admin-only badge selection for granting PRO)
+    # 2. Settings (Opens dedicated Settings page)
     if st.button("⚙️ Settings", use_container_width=True):
-        st.session_state["show_menu_settings"] = not st.session_state.get("show_menu_settings", False)
+        st.session_state["active_page"] = "settings"
         st.rerun()
-
-    if st.session_state.get("show_menu_settings"):
-        with st.container(border=True):
-            theme_choice = st.selectbox(
-                "Theme",
-                ["Light", "Dark"],
-                index=0 if user_settings.get("theme", "Light") == "Light" else 1,
-                key="menu_theme_select",
-            )
-            temp_choice = st.slider(
-                "Creativity (Temperature)",
-                min_value=0.0,
-                max_value=1.5,
-                value=float(user_settings.get("temperature", 0.8)),
-                step=0.1,
-                key="menu_temp_slider",
-            )
-            user_settings["theme"] = theme_choice
-            user_settings["temperature"] = temp_choice
-            apply_theme_css(theme_choice)
-
-            if is_admin_user(user_email):
-                st.markdown("**Grant PRO to User (Admin)**")
-                target_email = st.text_input("Target Email", placeholder="user@example.com", key="grant_pro_email")
-                target_badge = st.selectbox("Select Badge", BADGE_OPTIONS, index=0, key="grant_pro_badge")
-                target_days = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()), index=2, key="grant_pro_days")
-                if st.button("Assign PRO", use_container_width=True):
-                    norm_target = (target_email or "").strip().lower()
-                    if "@" in norm_target:
-                        activate_pro_subscription(
-                            norm_target,
-                            "ADMIN_GRANT",
-                            normalize_badge_color(target_badge),
-                            CARD_PLAN_DURATIONS[target_days],
-                            target_days,
-                        )
-                        st.success(f"PRO ({target_badge}) assigned to {norm_target}")
 
     # 3. Report Bug / Contact Admin
     if st.button("🐞 Report Bug / Contact Admin", use_container_width=True):
@@ -1549,7 +1650,6 @@ def open_menu_dialog():
 
     st.divider()
 
-    # Middle actions (no Clear History button)
     if st.button("+ New Chat", use_container_width=True):
         st.session_state[active_key] = create_new_chat(user_id, cur_chats)
         st.session_state["active_page"] = "chat"
@@ -1679,6 +1779,10 @@ if status_toast:
     kind, msg = status_toast
     st.toast(msg, icon="✅" if kind == "success" else "ℹ️")
 
+if active_page == "settings":
+    st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
+    render_settings_page()
+    st.stop()
 if active_page == "premium":
     st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
     render_premium_page()
