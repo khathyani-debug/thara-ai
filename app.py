@@ -26,6 +26,7 @@ DEFAULT_ADMIN_EMAILS = {ADMIN_SUPPORT_EMAIL}
 HISTORY_DIR = "chat_histories"
 MEDIA_DIR = "chat_media"
 USAGE_DIR = "user_usage"
+EMAIL_USERS_FILE = os.path.join(USAGE_DIR, "email_users.json")
 
 PROMO_CODE_BLACK = "NTX-khathyani"
 PROMO_CODE_BLUE = "MAHAMAYA"
@@ -50,8 +51,8 @@ ADMIN_PRO_PRESETS = {
 CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
 
 FREE_DAILY_MSG_LIMIT = 70
-FREE_MAX_OUTPUT_TOKENS = 1200
-FREE_CODE_MAX_OUTPUT_TOKENS = 800
+FREE_MAX_OUTPUT_TOKENS = 1600
+FREE_CODE_MAX_OUTPUT_TOKENS = 1200
 PRO_MAX_OUTPUT_TOKENS = 65536
 PRO_MAX_CONTINUATIONS = 25
 
@@ -119,11 +120,6 @@ st.markdown(
         box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35) !important;
         transition: transform 0.15s ease, box-shadow 0.2s ease !important;
     }
-    .st-key-google_login_btn a:hover,
-    .st-key-google_login_btn button:hover {
-        transform: translateY(-1px) !important;
-        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.45) !important;
-    }
 
     .checkout-page label,
     .checkout-page [data-testid="stWidgetLabel"] p,
@@ -154,22 +150,37 @@ st.markdown(
         color: #f9fafb !important;
         border: 1px solid rgba(255, 255, 255, 0.16) !important;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
-        transition: all 0.2s ease !important;
     }
 
-    [data-testid="stDialog"] button {
-        border-radius: 12px !important;
+    /* Gemini-like clean menu dialog styling */
+    [data-testid="stDialog"] > div > div {
+        border-radius: 26px !important;
+        padding: 0.6rem 0.4rem !important;
+    }
+    .gemini-menu-title {
+        font-size: 1.45rem;
+        font-weight: 700;
+        margin: 0.2rem 0 0.65rem 0;
+    }
+    .gemini-section-label {
+        font-size: 0.92rem;
+        font-weight: 600;
+        opacity: 0.7;
+        margin: 0.65rem 0 0.35rem 0;
+    }
+    .st-key-menu_upgrade_btn button {
+        border-radius: 999px !important;
+        background: #eef2f6 !important;
+        color: #0f172a !important;
+        border: none !important;
         font-weight: 700 !important;
-        transition: all 0.16s ease !important;
     }
-    [data-testid="stDialog"] button:not([kind="primary"]) {
-        background: linear-gradient(135deg, rgba(37, 99, 235, 0.10), rgba(99, 102, 241, 0.12)) !important;
-        border: 1px solid rgba(99, 102, 241, 0.28) !important;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08) !important;
-    }
-    [data-testid="stDialog"] button:not([kind="primary"]):hover {
-        transform: translateY(-1px) !important;
-        border-color: rgba(37, 99, 235, 0.55) !important;
+    .st-key-menu_chat_btn button {
+        border-radius: 999px !important;
+        background: #1a73e8 !important;
+        color: #ffffff !important;
+        border: none !important;
+        font-weight: 700 !important;
     }
 
     .st-key-back_to_chat_btn button {
@@ -180,18 +191,12 @@ st.markdown(
         background: linear-gradient(135deg, #0f172a, #1e293b) !important;
         color: #ffffff !important;
         border: 1px solid rgba(148, 163, 184, 0.45) !important;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important;
     }
 
     .st-key-apply_promo_btn button:not(:disabled) {
         background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
         color: #ffffff !important;
         border: none !important;
-        box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45) !important;
-    }
-    .st-key-apply_promo_btn button:disabled {
-        opacity: 0.45 !important;
-        box-shadow: none !important;
     }
 
     [data-testid="stChatMessageAvatarUser"],
@@ -215,24 +220,15 @@ st.markdown(
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
         display: inline-block !important;
         background: rgba(148, 163, 184, 0.16) !important;
-        backdrop-filter: blur(8px) !important;
         border: 1px solid rgba(148, 163, 184, 0.25) !important;
         border-radius: 16px 16px 4px 16px !important;
         padding: 0.58rem 0.95rem !important;
         margin-left: auto !important;
-        margin-right: 0 !important;
         max-width: 85% !important;
-        min-width: 0 !important;
         width: fit-content !important;
-        flex: 0 1 auto !important;
         text-align: right !important;
         font-size: 1rem !important;
         font-weight: 600 !important;
-    }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p {
-        text-align: right !important;
-        font-size: 1rem !important;
-        margin-bottom: 0 !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
@@ -245,22 +241,9 @@ st.markdown(
         box-shadow: none !important;
         padding: 0 !important;
         margin-right: auto !important;
-        margin-left: 0 !important;
-        max-width: 92% !important;
-        width: auto !important;
-        flex: 0 1 auto !important;
+        max-width: 94% !important;
         text-align: left !important;
         font-size: 1rem !important;
-    }
-
-    [data-testid="stChatMessageContent"] p,
-    [data-testid="stChatMessageContent"] pre,
-    [data-testid="stChatMessageContent"] ul,
-    [data-testid="stChatMessageContent"] ol {
-        margin-bottom: 0.45rem;
-        word-wrap: break-word;
-        overflow-wrap: anywhere;
-        line-height: 1.62;
     }
 
     .ai-disclaimer {
@@ -271,23 +254,13 @@ st.markdown(
         text-align: left;
     }
 
-    @media (max-width: 600px) {
-        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-            max-width: 90% !important;
-        }
-        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-            max-width: 96% !important;
-        }
-    }
-
     .pro-name-row {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         font-size: 1.02rem;
         font-weight: 700;
-        margin: 0.15rem 0 0.15rem 0;
-        word-break: break-word;
+        margin: 0.15rem 0;
     }
     .verified-badge {
         display: inline-flex;
@@ -295,20 +268,10 @@ st.markdown(
         justify-content: center;
         width: 20px;
         height: 20px;
-        flex: 0 0 20px;
     }
     .verified-badge svg {
         width: 20px;
         height: 20px;
-        display: block;
-    }
-
-    .st-key-cancel_pro_btn button {
-        border-radius: 999px !important;
-        padding: 0.15rem 0.65rem !important;
-        min-height: 1.9rem !important;
-        font-size: 0.78rem !important;
-        font-weight: 600 !important;
     }
 
     .st-key-pill_wrap {
@@ -352,8 +315,6 @@ st.markdown(
         box-shadow: none !important;
         outline: none !important;
         font-size: 1rem !important;
-        padding-left: 0.25rem !important;
-        padding-right: 0.25rem !important;
         height: 2.5rem !important;
     }
     .st-key-composer_plus_btn button,
@@ -372,7 +333,6 @@ st.markdown(
         background: #dcebff !important;
         color: #0f172a !important;
         border: none !important;
-        box-shadow: none !important;
         width: 2.85rem !important;
         height: 2.85rem !important;
         min-width: 2.85rem !important;
@@ -395,10 +355,7 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
-            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-                background: rgba(255, 255, 255, 0.08) !important;
-                border-color: rgba(255, 255, 255, 0.14) !important;
-            }
+            .st-key-menu_upgrade_btn button { background: #262930 !important; color: #f3f4f6 !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -440,6 +397,17 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "bla
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
+def render_message_content(text: str, msg_idx: int = 0) -> None:
+    if not text:
+        return
+    st.markdown(text)
+    code_blocks = re.findall(r"```(?:[a-zA-Z0-9_-]+)?\n(.*?)```", text, flags=re.DOTALL)
+    if code_blocks:
+        joined_code = "\n\n".join(b.strip() for b in code_blocks)
+        with st.expander("📋 Copy Code", expanded=False):
+            st.code(joined_code)
+
+
 def get_default_settings() -> dict:
     return {"theme": "Light", "temperature": 0.8}
 
@@ -470,18 +438,75 @@ def get_oauth_config() -> dict:
     }
 
 
+def load_email_users() -> dict:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    if not os.path.exists(EMAIL_USERS_FILE):
+        return {}
+    try:
+        with open(EMAIL_USERS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_email_users(users: dict) -> None:
+    os.makedirs(USAGE_DIR, exist_ok=True)
+    with open(EMAIL_USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(users, f, ensure_ascii=False, indent=2)
+
+
+def hash_password(password: str, salt: str | None = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if "$" not in (stored or ""):
+        return False
+    salt, expected = stored.split("$", 1)
+    return secrets.compare_digest(hash_password(password, salt).split("$", 1)[1], expected)
+
+
+def send_otp_email(to_email: str, code: str) -> tuple[bool, str]:
+    api_key = str(st.secrets.get("RESEND_API_KEY", "") or os.getenv("RESEND_API_KEY", "")).strip()
+    if not api_key:
+        return False, "RESEND_API_KEY সেট করা নেই।"
+    try:
+        resp = requests.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "from": f"{AI_NAME} <onboarding@resend.dev>",
+                "to": [to_email],
+                "subject": f"{code} is your {AI_NAME} verification code",
+                "html": (
+                    f"<div style='font-family:Arial,sans-serif;padding:20px'>"
+                    f"<h2>{AI_NAME}</h2>"
+                    f"<p>Your verification code is:</p>"
+                    f"<div style='font-size:28px;font-weight:700;letter-spacing:6px'>{code}</div>"
+                    f"<p style='color:#666'>This code expires in 5 minutes.</p>"
+                    f"</div>"
+                ),
+            },
+            timeout=20,
+        )
+        if resp.status_code in (200, 201):
+            return True, ""
+        return False, resp.text
+    except Exception as e:
+        return False, str(e)
+
+
 def get_admin_emails() -> set[str]:
     emails = set(DEFAULT_ADMIN_EMAILS)
     try:
         for key in ("admin_emails", "ADMIN_EMAILS"):
             raw = st.secrets.get(key)
-            if isinstance(raw, str):
-                emails.update(e.strip().lower() for e in raw.split(",") if e.strip())
-            elif isinstance(raw, (list, tuple, set)):
-                emails.update(str(e).strip().lower() for e in raw if str(e).strip())
-        oauth_sec = st.secrets.get("google_oauth", {})
-        if isinstance(oauth_sec, dict) and "admin_emails" in oauth_sec:
-            raw = oauth_sec["admin_emails"]
             if isinstance(raw, str):
                 emails.update(e.strip().lower() for e in raw.split(",") if e.strip())
             elif isinstance(raw, (list, tuple, set)):
@@ -515,8 +540,6 @@ def load_blocked_users() -> dict:
 
 def is_user_blocked(email: str) -> bool:
     normalized = (email or "").strip().lower()
-    if not normalized:
-        return False
     entry = load_blocked_users().get(normalized)
     return isinstance(entry, dict) and bool(entry.get("blocked", False))
 
@@ -527,17 +550,13 @@ def set_user_blocked(email: str, blocked: bool, reason: str = "Blocked by admin"
         return
     path = get_blocked_users_file()
     blocked_map = load_blocked_users()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     blocked_map[normalized] = {
         "blocked": bool(blocked),
         "reason": reason if blocked else "",
-        "updated_at": now_str,
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(blocked_map, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(blocked_map, f, ensure_ascii=False, indent=2)
 
 
 def get_bug_reports_file() -> str:
@@ -569,11 +588,8 @@ def save_bug_report(reporter_email: str, reporter_name: str, area: str, details:
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
     reports.append(entry)
-    try:
-        with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
-            json.dump(reports, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
+        json.dump(reports, f, ensure_ascii=False, indent=2)
     return entry
 
 
@@ -583,11 +599,8 @@ def set_bug_report_status(report_id: str, status: str) -> None:
         if item.get("id") == report_id:
             item["status"] = status
             item["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    try:
-        with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
-            json.dump(reports, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(get_bug_reports_file(), "w", encoding="utf-8") as f:
+        json.dump(reports, f, ensure_ascii=False, indent=2)
 
 
 def build_mailto_link(subject: str, body: str) -> str:
@@ -627,15 +640,7 @@ def get_user_subscription(email: str) -> dict:
                     return {"plan": "free", "badge": "black", "expired": True}
             except Exception:
                 pass
-        badge = entry.get("badge")
-        if not badge:
-            source = str(entry.get("promo_code") or entry.get("source") or "")
-            if source.startswith("CARD-"):
-                badge = "gold"
-            elif source == PROMO_CODE_BLUE:
-                badge = "blue"
-            else:
-                badge = "black"
+        badge = entry.get("badge") or "black"
         return {"plan": "pro", "badge": badge, "expired": False}
     return {"plan": "free", "badge": "black", "expired": False}
 
@@ -654,11 +659,8 @@ def activate_pro_subscription(email: str, source: str, badge_color: str, duratio
         "activated_at": now.isoformat(),
         "expires_at": (now + timedelta(days=duration_days)).isoformat(),
     }
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(subs, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(subs, f, ensure_ascii=False, indent=2)
 
 
 def cancel_pro_subscription(email: str) -> None:
@@ -666,11 +668,8 @@ def cancel_pro_subscription(email: str) -> None:
     path = get_subscriptions_file()
     subs = load_subscriptions()
     subs[normalized] = {"plan": "free", "cancelled_at": datetime.now().isoformat()}
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(subs, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(subs, f, ensure_ascii=False, indent=2)
 
 
 def is_valid_card_number(card_num: str) -> bool:
@@ -685,6 +684,17 @@ def is_valid_expiry(expiry: str) -> bool:
     month, year = int(match.group(1)), 2000 + int(match.group(2))
     now = datetime.now()
     return (year > now.year) or (year == now.year and month >= now.month)
+
+
+def sanitize_user_id(raw_uid: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", (raw_uid or "").strip())
+    return cleaned[:32] or "guest"
+
+
+def email_to_google_key(email: str) -> str:
+    normalized = (email or "").strip().lower()
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
+    return f"g_{digest}"
 
 
 def get_daily_usage(user_id: str) -> int:
@@ -708,23 +718,9 @@ def increment_daily_usage(user_id: str) -> int:
     today = datetime.now().strftime("%Y-%m-%d")
     path = os.path.join(USAGE_DIR, f"usage_{sanitize_user_id(user_id)}.json")
     current = get_daily_usage(user_id) + 1
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"date": today, "count": current}, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"date": today, "count": current}, f, ensure_ascii=False, indent=2)
     return current
-
-
-def email_to_google_key(email: str) -> str:
-    normalized = (email or "").strip().lower()
-    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
-    return f"g_{digest}"
-
-
-def sanitize_user_id(raw_uid: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", (raw_uid or "").strip())
-    return cleaned[:32] or "guest"
 
 
 def get_history_file(user_key: str) -> str:
@@ -754,11 +750,8 @@ def load_all_chats(user_key: str) -> dict:
 
 def save_all_chats(user_key: str, chats: dict) -> None:
     path = get_history_file(user_key)
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(chats, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(chats, f, ensure_ascii=False, indent=2)
 
 
 def create_new_chat(user_key: str, chats: dict) -> str:
@@ -846,11 +839,8 @@ def record_login_event(user_info: dict) -> None:
         "logged_in_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     })
 
-    try:
-        with open(log_path, "w", encoding="utf-8") as f:
-            json.dump(logs, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with open(log_path, "w", encoding="utf-8") as f:
+        json.dump(logs, f, ensure_ascii=False, indent=2)
 
 
 def load_login_logs() -> list[dict]:
@@ -894,16 +884,6 @@ def render_admin_stats(current_user_email: str) -> None:
             if row.get("full_name"):
                 info["full_name"] = row.get("full_name")
 
-    for email in subs.keys():
-        norm = (email or "").strip().lower()
-        if norm:
-            user_stats.setdefault(norm, {"email": norm, "full_name": norm, "logins": 0, "last_login": "-"})
-
-    for email in blocked_map.keys():
-        norm = (email or "").strip().lower()
-        if norm:
-            user_stats.setdefault(norm, {"email": norm, "full_name": norm, "logins": 0, "last_login": "-"})
-
     pro_count = sum(1 for v in subs.values() if isinstance(v, dict) and v.get("plan") == "pro")
     blocked_count = sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked"))
 
@@ -915,156 +895,16 @@ def render_admin_stats(current_user_email: str) -> None:
     c3.metric("Active PRO", pro_count)
     c4.metric("Blocked", blocked_count)
 
-    st.markdown("#### 🚫 Direct Block by Email")
-    b_col1, b_col2 = st.columns([0.74, 0.26], vertical_alignment="bottom")
-    with b_col1:
-        direct_block_email = st.text_input(
-            "Enter email to block",
-            placeholder="user@gmail.com",
-            key="admin_direct_block_email",
-        )
-    with b_col2:
-        if st.button("Block Now", key="admin_direct_block_btn", type="primary", use_container_width=True):
-            target = (direct_block_email or "").strip().lower()
-            if not target or "@" not in target:
-                st.error("Valid email দাও।")
-            elif is_admin_user(target):
-                st.warning("Admin email ব্লক করা যাবে না।")
-            else:
-                set_user_blocked(target, True, reason="Direct blocked by admin")
-                st.session_state["status_toast"] = ("info", f"Blocked {target}")
-                st.rerun()
-
-    active_blocked = sorted(
-        [e for e, v in blocked_map.items() if isinstance(v, dict) and v.get("blocked")]
-    )
-    if active_blocked:
-        with st.expander(f"🔒 Blocked Emails ({len(active_blocked)})", expanded=True):
-            for b_idx, b_email in enumerate(active_blocked):
-                bc1, bc2 = st.columns([0.72, 0.28], vertical_alignment="center")
-                with bc1:
-                    reason = blocked_map[b_email].get("reason") or "Blocked by admin"
-                    st.markdown(f"`{b_email}`")
-                    st.caption(f"{reason} • {blocked_map[b_email].get('updated_at', '')}")
-                with bc2:
-                    if st.button("Unblock", key=f"quick_unblock_{b_idx}_{b_email}", use_container_width=True):
-                        set_user_blocked(b_email, False)
-                        st.session_state["status_toast"] = ("info", f"Unblocked {b_email}")
-                        st.rerun()
-
-    if logs:
-        csv_buf = io.StringIO()
-        writer = csv.DictWriter(csv_buf, fieldnames=["full_name", "email", "logged_in_at", "user_key"])
-        writer.writeheader()
-        for row in logs:
-            writer.writerow({
-                "full_name": row.get("full_name", ""),
-                "email": row.get("email", ""),
-                "logged_in_at": row.get("logged_in_at", ""),
-                "user_key": row.get("user_key", ""),
-            })
-        st.download_button(
-            "⬇️ Download Login Logs (CSV)",
-            data=csv_buf.getvalue().encode("utf-8"),
-            file_name="thara_login_logs.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
-
-    st.markdown("#### 👥 User Controls (Email & Plan)")
-    search_query = st.text_input("Search user by email or name", placeholder="", key="admin_user_search")
-    filter_mode = st.selectbox("Filter", ["All", "PRO", "FREE", "Blocked"], key="admin_user_filter")
-
-    if not user_stats:
-        st.caption("No users recorded yet.")
-    else:
-        filtered_users = []
-        q = (search_query or "").strip().lower()
-        for email, info in sorted(user_stats.items(), key=lambda x: x[1]["last_login"], reverse=True):
-            sub = get_user_subscription(email)
-            is_pro = sub["plan"] == "pro"
-            is_blocked = is_user_blocked(email)
-
-            if q and q not in email.lower() and q not in str(info["full_name"]).lower():
-                continue
-            if filter_mode == "PRO" and not is_pro:
-                continue
-            if filter_mode == "FREE" and is_pro:
-                continue
-            if filter_mode == "Blocked" and not is_blocked:
-                continue
-            filtered_users.append((email, info, is_pro, is_blocked))
-
-        if not filtered_users:
-            st.caption("No matching users.")
-        else:
-            for idx, (email, info, is_pro, is_blocked) in enumerate(filtered_users):
-                is_self_admin = is_admin_user(email)
-                with st.container(border=True):
-                    status_tag = "🚫 Blocked" if is_blocked else ("👑 PRO" if is_pro else "FREE")
-                    st.markdown(f"**{info['full_name']}** • `{status_tag}`")
-                    st.markdown(f"📧 `{email}`")
-                    st.caption(f"Logins: {info['logins']} • Last login: {info['last_login']}")
-
-                    r1, r2, r3 = st.columns([0.34, 0.36, 0.30], vertical_alignment="center")
-                    with r1:
-                        if is_self_admin:
-                            st.caption("Admin")
-                        elif is_blocked:
-                            if st.button("Unblock", key=f"admin_unblock_{idx}_{email}", use_container_width=True):
-                                set_user_blocked(email, False)
-                                st.session_state["status_toast"] = ("info", f"Unblocked {email}")
-                                st.rerun()
-                        else:
-                            if st.button("Block", key=f"admin_block_{idx}_{email}", use_container_width=True):
-                                set_user_blocked(email, True)
-                                st.session_state["status_toast"] = ("info", f"Blocked {email}")
-                                st.rerun()
-
-                    with r2:
-                        chosen_duration = st.selectbox(
-                            "Duration",
-                            list(ADMIN_PRO_PRESETS.keys()),
-                            key=f"admin_pro_dur_{idx}_{email}",
-                            label_visibility="collapsed",
-                        )
-
-                    with r3:
-                        if st.button("Give PRO", key=f"admin_give_pro_{idx}_{email}", type="primary", use_container_width=True):
-                            days, badge = ADMIN_PRO_PRESETS[chosen_duration]
-                            activate_pro_subscription(email, "ADMIN-GRANT", badge, days, chosen_duration)
-                            st.session_state["status_toast"] = ("success", f"Gave {chosen_duration} PRO to {email}")
-                            st.rerun()
-
-                    if is_pro:
-                        if st.button("Cancel PRO", key=f"admin_cancel_pro_{idx}_{email}", use_container_width=True):
-                            cancel_pro_subscription(email)
-                            st.session_state["status_toast"] = ("info", f"PRO cancelled for {email}")
-                            st.rerun()
-
-    if logs:
-        with st.expander(f"🕒 Recent Login Emails ({min(len(logs), 30)})", expanded=False):
-            for item in reversed(logs[-30:]):
-                st.caption(f"📧 {item.get('email')} • {item.get('full_name', '')} — {item.get('logged_in_at', '')}")
-
     open_reports = [r for r in reports if r.get("status") != "Resolved"]
     with st.expander(f"🐞 Bug Reports ({len(open_reports)} open / {len(reports)} total)", expanded=bool(open_reports)):
-        if not reports:
-            st.caption("No bug reports yet.")
-        else:
-            for r_idx, rep in enumerate(reversed(reports[-30:])):
-                rep_id = rep.get("id", "")
-                st.markdown(f"**[{rep.get('status', 'Open')}] {rep.get('area', 'Other')}** • `{rep.get('email', '')}`")
-                st.write(rep.get("details", ""))
-                rc1, rc2 = st.columns([0.72, 0.28], vertical_alignment="center")
-                with rc1:
-                    st.caption(f"ID: {rep_id} • {rep.get('created_at', '')}")
-                with rc2:
-                    if rep.get("status") != "Resolved":
-                        if st.button("Resolve", key=f"resolve_bug_{r_idx}_{rep_id}", use_container_width=True):
-                            set_bug_report_status(rep_id, "Resolved")
-                            st.session_state["status_toast"] = ("info", f"Resolved {rep_id}")
-                            st.rerun()
+        for r_idx, rep in enumerate(reversed(reports[-30:])):
+            rep_id = rep.get("id", "")
+            st.markdown(f"**[{rep.get('status', 'Open')}] {rep.get('area', 'Other')}** • `{rep.get('email', '')}`")
+            st.write(rep.get("details", ""))
+            if rep.get("status") != "Resolved":
+                if st.button("Resolve", key=f"resolve_bug_{r_idx}_{rep_id}"):
+                    set_bug_report_status(rep_id, "Resolved")
+                    st.rerun()
 
 
 def logout_user() -> None:
@@ -1073,6 +913,7 @@ def logout_user() -> None:
     for k in [
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
         "pending_turn", "confirm_clear_all_history", "active_page", "status_toast", "open_bug_dialog",
+        "auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1099,9 +940,13 @@ def is_image_create_request(text: str) -> bool:
 
 def is_image_edit_request(text: str) -> bool:
     lowered = (text or "").lower()
+    # Study/homework/chemistry solve requests should NEVER trigger image editing
+    if any(k in lowered for k in ("solve", "homework", "chemistry", "physics", "math", "রসায়ন", "বাড়ির কাজ", "সমাধান", "ব্যাখ্যা")):
+        return False
     patterns = [
-        r"\b(edit|retouch|enhance|upscale|colorize|remove background|change background|fix)\b.*\b(image|photo|picture)?\b",
-        r"(এডিট|রিটাচ|কালার|ব্যাকগ্রাউন্ড|সুন্দর কর|প্রফেশনাল কর).*(ছবি|ইমেজ)?",
+        r"\b(retouch|upscale|colorize|remove background|change background)\b",
+        r"\b(edit|enhance|fix)\b.*\b(image|photo|picture)\b",
+        r"(রিটাচ|কালার|ব্যাকগ্রাউন্ড).*(ছবি|ইমেজ)?",
     ]
     return any(re.search(p, lowered) for p in patterns)
 
@@ -1133,11 +978,8 @@ def detect_user_style(text: str) -> str:
         "dibo", "dibis", "nah", "na", "kintu", "ekdom", "bhalo", "valo", "khub",
         "onek", "keno", "kothay", "kokhon", "ke", "kar", "nam", "creator", "bol",
         "bolis", "bolo", "bujhi", "bujhte", "parchi", "parbi", "paro", "dekho",
-        "dekhis", "ja", "jao", "ay", "asho", "chup", "pagol", "faltu", "maja", "moja",
-        "khub", "bhai", "dost", "re", "ta", "er", "ete", "jabe", "hobe", "hoy", "hoye",
     }
-    hits = sum(1 for t in tokens if t in banglish_markers)
-    if hits >= 1:
+    if any(t in banglish_markers for t in tokens):
         return "banglish"
     return "english"
 
@@ -1148,9 +990,7 @@ def normalize_first_person_echo(text: str, user_text: str) -> str:
     u = (user_text or "").lower()
     if not any(k in u for k in ("tor ", "tomar ", "tumi ", "tui ", "তোর ", "তোমার ", "তুমি ", "তুই ")):
         return text
-
-    out = text
-    out = re.sub(r"(?im)^(tor|tomar)\b", "Amar", out)
+    out = re.sub(r"(?im)^(tor|tomar)\b", "Amar", text)
     out = re.sub(r"(?m)^(তোর|তোমার)\b", "আমার", out)
     out = re.sub(r"(?i)\btor\s+creator\b", "amar creator", out)
     out = re.sub(r"(?i)\btomar\s+creator\b", "amar creator", out)
@@ -1177,7 +1017,6 @@ def generate_or_edit_image(
     else:
         parts.append(f"Generate a high-resolution, professional image for: {prompt}.")
 
-    errors = []
     for model_name in IMAGE_MODELS:
         try:
             response = client.models.generate_content(
@@ -1202,44 +1041,28 @@ def generate_or_edit_image(
                     txt = getattr(part, "text", None)
                     if txt:
                         caption_parts.append(txt.strip())
-            errors.append(f"{model_name}: no image returned")
-        except Exception as e:
-            errors.append(f"{model_name}: {e}")
-
-    return None, "Image generation/editing failed:\n" + "\n".join(errors)
+        except Exception:
+            continue
+    return None, "Image generation/editing failed."
 
 
 def build_system_instruction(plan: str, user_style: str = "banglish") -> str:
     style_rule = {
-        "banglish": (
-            "User's message is in BANGLISH (Romanized Bangla). You MUST reply strictly in clean, natural, "
-            "Meta-AI-grade Banglish (NOT Bengali script, NOT English unless code/proper noun). "
-            "Zero typos, no awkward shorthand like 'r' for 'ar'/'er'."
-        ),
-        "bangla": (
-            "User's message is in BENGALI script. You MUST reply strictly in clean, natural, grammatically "
-            "accurate Bengali script (NOT Banglish, NOT English unless code/proper noun)."
-        ),
-        "english": (
-            "User's message is in ENGLISH. You MUST reply strictly in clean, typo-free English "
-            "(do NOT switch to Bengali script or Banglish)."
-        ),
-        "other": (
-            "User's message is in ANOTHER language/script. Mirror that exact language and script strictly; "
-            "do NOT fall back to Bengali unless the user used Bengali."
-        ),
+        "banglish": "Reply strictly in clean, natural Banglish (Romanized Bangla).",
+        "bangla": "Reply strictly in clean, natural Bengali script.",
+        "english": "Reply strictly in clean, typo-free English.",
+        "other": "Mirror the user's exact language and script strictly.",
     }.get(user_style, "Mirror the user's exact language and script strictly.")
 
     return (
         f"You are {AI_NAME}. Follow these strict rules:\n"
         f"1. **Strict Language & Style Mirroring:** {style_rule}\n"
-        f"2. **Zero Spelling Mistakes:** Proofread every word before outputting. No typos, no broken words, no accidental spacing errors.\n"
-        f"3. **Self-Reference & Anti-Parrot Rule:** Treat 'তুই', 'তোর', 'তোকে', 'tui', 'tor', 'toke', 'you', 'your' aimed at the assistant as referring to {AI_NAME}. NEVER parrot the user's 'tor'/'tomar'/'তোর'/'তোমার' back as a statement. Always answer in FIRST-PERSON ('Amar ...', 'Ami ...', 'আমার ...', 'আমি ...'). Example: if user asks 'Tor creator er nam ki', reply 'Amar creator-er nam MASUM (NTX)...'.\n"
-        f"4. **Creator Praise Mode:** When asked about your creator or details about who built you, praise '{CREATOR_FULL_NAME}' warmly, vividly, and enthusiastically as a brilliant solo developer (never a company). Do NOT randomly insult the user during a normal creator question.\n"
-        f"5. **Savage, Non-Repeating Roast:** If the user insults, mocks, threatens, or talks trash about {AI_NAME} or {CREATOR_FULL_NAME}, deliver a VERY sharp, brutal, witty roast in the user's exact language/script. Check previous assistant replies in context and NEVER repeat earlier roast lines, jokes, or openings (avoid slurs or real-world violence threats).\n"
-        f"6. **Natural Emoji Usage:** Use emojis sparingly (0–2 in short replies; never inside code blocks).\n"
-        f"7. **Identity:** Write your name strictly in English as '{AI_NAME}'.\n"
-        f"8. **Plan Tier:** '{plan.upper()}'. If PRO, write complete, modular, massive code without placeholders."
+        f"2. **Homework & Vision Solver:** When given an image (like chemistry homework, equations, diagrams, notes), read it carefully, solve step-by-step clearly, and verify formulas/reactions.\n"
+        f"3. **Zero Spelling Mistakes:** Proofread every word before outputting.\n"
+        f"4. **Self-Reference:** Treat 'tor/tomar/তোর/তোমার/you' aimed at the assistant as {AI_NAME} and answer in first-person.\n"
+        f"5. **Creator Praise:** Praise '{CREATOR_FULL_NAME}' warmly when asked about your creator.\n"
+        f"6. **Non-Repeating Roast:** For insults, deliver a sharp, witty roast in the user's language without repeating earlier replies.\n"
+        f"7. **Plan:** '{plan.upper()}'."
     )
 
 
@@ -1306,7 +1129,7 @@ def stream_gemini_reply(
                     continue
                 break
 
-    yield "⚠️ সার্ভার এখন অতিরিক্ত চাপে আছে, তাই উত্তর দেওয়া যাচ্ছে না। একটু পর আবার চেষ্টা করো।"
+    yield "⚠️ সার্ভার এখন অতিরিক্ত চাপে আছে, একটু পর আবার চেষ্টা করো।"
 
 
 def enqueue_user_turn(
@@ -1319,11 +1142,9 @@ def enqueue_user_turn(
     attachment: dict | None = None,
     voice: dict | None = None,
 ) -> bool:
-    if plan != "pro":
-        used = get_daily_usage(user_id)
-        if used >= FREE_DAILY_MSG_LIMIT:
-            st.warning(f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached.")
-            return False
+    if plan != "pro" and get_daily_usage(user_id) >= FREE_DAILY_MSG_LIMIT:
+        st.warning(f"Daily free chat limit ({FREE_DAILY_MSG_LIMIT} messages) reached.")
+        return False
 
     messages = active_chat["messages"]
     clean_text = (user_text or "").strip()
@@ -1354,7 +1175,7 @@ def enqueue_user_turn(
             image_path = saved_path
         gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
         if not clean_text:
-            clean_text = f"Read and explain {fname}."
+            clean_text = "এই ছবির কাজ/প্রশ্নটি মনোযোগ দিয়ে পড়ে ধাপে ধাপে সমাধান করে দাও।" if image_path else f"Read and explain {fname}."
 
     user_msg = {"role": "user", "content": clean_text}
     if audio_path:
@@ -1377,12 +1198,8 @@ def enqueue_user_turn(
     return True
 
 
-# --- Google OAuth Gate ---
+# --- Google OAuth + Resend Email OTP Gate ---
 oauth_cfg = get_oauth_config()
-if not (oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]):
-    st.error("Google OAuth Secrets are not set.")
-    st.stop()
-
 query_params = st.query_params
 oauth_error = query_params.get("error", "")
 auth_code = query_params.get("code", "")
@@ -1392,7 +1209,7 @@ if oauth_error:
     st.error(f"Google login was cancelled or failed: {oauth_error}")
     st.query_params.clear()
 
-if auth_code and "google_user" not in st.session_state:
+if auth_code and "google_user" not in st.session_state and oauth_cfg["client_id"] and oauth_cfg["client_secret"]:
     expected_state = st.session_state.get("oauth_state")
     if expected_state and returned_state and returned_state != expected_state:
         st.error("OAuth state verification failed.")
@@ -1412,14 +1229,129 @@ if auth_code and "google_user" not in st.session_state:
             st.query_params.clear()
 
 if "google_user" not in st.session_state:
+    auth_step = st.session_state.setdefault("auth_step", "login")
+    email_users = load_email_users()
+
     render_logo(AI_NAME)
     st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
     st.divider()
-    st.markdown('<div class="login-heading">𝙻𝚘𝚐𝚒𝚗 𝚘𝚛 𝚂𝚒𝚐𝚗 𝚞𝚙</div>', unsafe_allow_html=True)
-    st.markdown('<div class="login-subtitle">Login or sign up to keep your data private and safe.</div>', unsafe_allow_html=True)
-    oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
-    with st.container(key="google_login_btn"):
-        st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
+
+    if auth_step == "login":
+        st.markdown('<div class="login-heading">𝙻𝚘𝚐𝚒𝚗 𝚘𝚛 𝚂𝚒𝚐𝚗 𝚞𝚙</div>', unsafe_allow_html=True)
+        st.markdown('<div class="login-subtitle">Login or sign up to keep your data private and safe.</div>', unsafe_allow_html=True)
+        if oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]:
+            oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
+            with st.container(key="google_login_btn"):
+                st.link_button("Continue with Google", build_google_auth_url(oauth_cfg, oauth_state), use_container_width=True)
+        if st.button("Sign up with Email", use_container_width=True):
+            st.session_state["auth_step"] = "email"
+            st.rerun()
+
+    elif auth_step == "email":
+        st.markdown("### Sign up with Email")
+        email_val = st.text_input("Email address", value=st.session_state.get("auth_email", ""), placeholder="name@example.com")
+        if st.button("Next", type="primary", use_container_width=True):
+            norm = (email_val or "").strip().lower()
+            if "@" not in norm or "." not in norm.split("@")[-1]:
+                st.error("সঠিক ইমেইল দাও।")
+            else:
+                st.session_state["auth_email"] = norm
+                st.session_state["auth_step"] = "password"
+                st.rerun()
+        if st.button("← Back", use_container_width=True):
+            st.session_state["auth_step"] = "login"
+            st.rerun()
+
+    elif auth_step == "password":
+        email_norm = st.session_state.get("auth_email", "")
+        existing = email_users.get(email_norm)
+        st.markdown("### " + ("Login with Password" if existing else "Create Password"))
+        st.caption(f"Email: `{email_norm}`")
+        pwd = st.text_input("Password", type="password", placeholder="কমপক্ষে ৬ অক্ষর")
+
+        if existing:
+            if st.button("Login", type="primary", use_container_width=True):
+                if verify_password(pwd or "", existing.get("password_hash", "")):
+                    user_info = {
+                        "email": email_norm,
+                        "first_name": existing.get("first_name", ""),
+                        "last_name": existing.get("last_name", ""),
+                        "full_name": existing.get("full_name") or existing.get("first_name") or email_norm,
+                        "picture": "",
+                    }
+                    st.session_state["google_user"] = user_info
+                    record_login_event(user_info)
+                    st.session_state["login_logged"] = True
+                    st.session_state["auth_step"] = "login"
+                    st.rerun()
+                else:
+                    st.error("পাসওয়ার্ড ভুল হয়েছে।")
+        else:
+            if st.button("Send Code", type="primary", use_container_width=True):
+                if len(pwd or "") < 6:
+                    st.error("পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।")
+                else:
+                    code = f"{secrets.randbelow(900000) + 100000}"
+                    st.session_state["auth_pwd_hash"] = hash_password(pwd)
+                    st.session_state["auth_otp"] = code
+                    st.session_state["auth_otp_exp"] = time.time() + 300
+                    ok, err = send_otp_email(email_norm, code)
+                    if ok:
+                        st.session_state["auth_step"] = "otp"
+                        st.rerun()
+                    else:
+                        st.error(f"কোড পাঠানো যায়নি: {err}")
+
+        if st.button("← Change Email", use_container_width=True):
+            st.session_state["auth_step"] = "email"
+            st.rerun()
+
+    elif auth_step == "otp":
+        email_norm = st.session_state.get("auth_email", "")
+        st.markdown("### Verify Email Code")
+        st.caption(f"`{email_norm}`-এ পাঠানো ৬ সংখ্যার কোড দাও।")
+        code_input = st.text_input("Verification Code", max_chars=6, placeholder="123456")
+        if st.button("Verify Code", type="primary", use_container_width=True):
+            if time.time() > st.session_state.get("auth_otp_exp", 0):
+                st.error("কোডের মেয়াদ শেষ। আবার পাসওয়ার্ড ধাপ থেকে কোড পাঠাও।")
+            elif (code_input or "").strip() != st.session_state.get("auth_otp"):
+                st.error("ভুল কোড।")
+            else:
+                st.session_state["auth_step"] = "profile"
+                st.rerun()
+        if st.button("← Back", use_container_width=True):
+            st.session_state["auth_step"] = "password"
+            st.rerun()
+
+    elif auth_step == "profile":
+        email_norm = st.session_state.get("auth_email", "")
+        st.markdown("### Your Name")
+        first_name = st.text_input("First Name *", placeholder="প্রথম নাম (বাধ্যতামূলক)")
+        last_name = st.text_input("Last Name (Optional)", placeholder="শেষ নাম (না দিলেও হবে)")
+        if st.button("Enter Thara AI", type="primary", use_container_width=True):
+            fn = (first_name or "").strip()
+            ln = (last_name or "").strip()
+            if not fn:
+                st.error("First Name ছাড়া এন্ট্রি দেওয়া যাবে না।")
+            else:
+                full_name = f"{fn} {ln}".strip()
+                email_users[email_norm] = {
+                    "email": email_norm,
+                    "first_name": fn,
+                    "last_name": ln,
+                    "full_name": full_name,
+                    "password_hash": st.session_state.get("auth_pwd_hash", ""),
+                    "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                save_email_users(email_users)
+                user_info = {"email": email_norm, "first_name": fn, "last_name": ln, "full_name": full_name, "picture": ""}
+                st.session_state["google_user"] = user_info
+                record_login_event(user_info)
+                st.session_state["login_logged"] = True
+                for k in ("auth_step", "auth_email", "auth_pwd_hash", "auth_otp", "auth_otp_exp"):
+                    st.session_state.pop(k, None)
+                st.rerun()
+
     st.stop()
 
 google_user = st.session_state["google_user"]
@@ -1427,7 +1359,7 @@ user_email = (google_user.get("email") or "").strip().lower()
 
 if is_user_blocked(user_email) and not is_admin_user(user_email):
     render_logo(AI_NAME)
-    st.error("🚫 Your account has been blocked by the administrator. You can no longer use Thara AI.")
+    st.error("🚫 Your account has been blocked by the administrator.")
     if st.button("Logout", use_container_width=True):
         logout_user()
     st.stop()
@@ -1452,11 +1384,9 @@ active_key = f"active_chat_{user_id}"
 
 if chats_key not in st.session_state:
     st.session_state[chats_key] = load_all_chats(user_id)
-
 if not st.session_state[chats_key]:
     first_id = create_new_chat(user_id, st.session_state[chats_key])
     st.session_state[active_key] = first_id
-
 if active_key not in st.session_state or st.session_state[active_key] not in st.session_state[chats_key]:
     st.session_state[active_key] = next(iter(st.session_state[chats_key]))
 
@@ -1468,7 +1398,6 @@ if not api_key:
         api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
     except Exception:
         api_key = ""
-
 if not api_key:
     st.error("GEMINI_API_KEY is not set.")
     st.stop()
@@ -1488,13 +1417,10 @@ def render_checkout_page():
         st.rerun()
 
     st.markdown("### 💳 Purchase Premium")
-    st.caption("Select duration and card details")
-
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
     card_type = st.selectbox("Card Type", CARD_OPTIONS)
     card_holder = st.text_input("Cardholder Name", placeholder="", max_chars=80)
     card_number = st.text_input("Card Number", placeholder="", max_chars=25)
-
     c_exp, c_cvv = st.columns(2)
     with c_exp:
         expiry = st.text_input("Expiry (MM/YY)", placeholder="", max_chars=5)
@@ -1503,14 +1429,8 @@ def render_checkout_page():
 
     if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
         clean_cvv = re.sub(r"\D", "", cvv or "")
-        if not card_holder.strip():
-            st.error("Please enter the cardholder name.")
-        elif not is_valid_card_number(card_number):
-            st.error("Invalid card number.")
-        elif not is_valid_expiry(expiry):
-            st.error("Invalid expiry date (MM/YY).")
-        elif len(clean_cvv) not in (3, 4):
-            st.error("Invalid CVV.")
+        if not card_holder.strip() or not is_valid_card_number(card_number) or not is_valid_expiry(expiry) or len(clean_cvv) not in (3, 4):
+            st.error("কার্ডের তথ্য ঠিকমতো দাও।")
         else:
             days = CARD_PLAN_DURATIONS[duration_label]
             activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", days, duration_label)
@@ -1524,18 +1444,14 @@ def render_premium_page():
         st.session_state["active_page"] = "chat"
         st.rerun()
 
-    st.markdown("### 👑 THARA PREMIUM")
-
+    st.markdown("### ✨ THARA PREMIUM")
     if user_plan == "pro":
-        col_info, col_cancel = st.columns([0.7, 0.3], vertical_alignment="center")
-        with col_info:
-            st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
-            st.caption(user_email)
-        with col_cancel:
-            if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
-                cancel_pro_subscription(user_email)
-                st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
-                st.rerun()
+        st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
+        st.caption(user_email)
+        if st.button("Cancel Premium", key="cancel_pro_btn"):
+            cancel_pro_subscription(user_email)
+            st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
+            st.rerun()
         return
 
     if st.button("Purchase Premium", type="primary", use_container_width=True):
@@ -1543,27 +1459,22 @@ def render_premium_page():
         st.rerun()
 
     st.divider()
-    st.markdown("**Promo Code**")
     promo_input = st.text_input("Enter promo code", placeholder="", label_visibility="collapsed", key="promo_code_input")
-    promo_has_text = bool((promo_input or "").strip())
-
     with st.container(key="apply_promo_btn"):
-        apply_clicked = st.button("Apply Promo Code", disabled=not promo_has_text, use_container_width=True)
-
-    if apply_clicked:
-        code = promo_input.strip()
-        if code == PROMO_CODE_BLACK:
-            activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
-            st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "Payment successfully")
-            st.rerun()
-        elif code == PROMO_CODE_BLUE:
-            activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
-            st.session_state["active_page"] = "chat"
-            st.session_state["status_toast"] = ("success", "Payment successfully")
-            st.rerun()
-        else:
-            st.error("Invalid promo code.")
+        if st.button("Apply Promo Code", disabled=not (promo_input or "").strip(), use_container_width=True):
+            code = promo_input.strip()
+            if code == PROMO_CODE_BLACK:
+                activate_pro_subscription(user_email, PROMO_CODE_BLACK, "black", PROMO_BLACK_DAYS, "15 Days")
+                st.session_state["active_page"] = "chat"
+                st.session_state["status_toast"] = ("success", "Payment successfully")
+                st.rerun()
+            elif code == PROMO_CODE_BLUE:
+                activate_pro_subscription(user_email, PROMO_CODE_BLUE, "blue", PROMO_BLUE_DAYS, "1 Month")
+                st.session_state["active_page"] = "chat"
+                st.session_state["status_toast"] = ("success", "Payment successfully")
+                st.rerun()
+            else:
+                st.error("Invalid promo code.")
 
 
 def render_settings_page():
@@ -1572,122 +1483,75 @@ def render_settings_page():
         st.rerun()
 
     st.markdown("### ⚙️ Settings")
-    st.divider()
-
-    with st.expander("👤 Manage Account", expanded=True):
-        st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
-        st.caption(f"{user_email} • {user_plan.upper()}")
-        c_switch, c_out = st.columns(2)
-        with c_switch:
-            if st.button("Switch Google Account", use_container_width=True):
-                logout_user()
-        with c_out:
-            if st.button("Logout", use_container_width=True):
-                logout_user()
+    st.markdown(render_name_with_badge(user_full_name, user_plan == "pro", user_badge), unsafe_allow_html=True)
+    st.caption(f"{user_email} • {user_plan.upper()}")
 
     theme_opts = ["Light", "Dark"]
-    current_theme = user_settings.get("theme", "Light")
-    selected_theme = st.radio(
-        "Theme",
-        theme_opts,
-        index=theme_opts.index(current_theme) if current_theme in theme_opts else 0,
-        horizontal=True,
-    )
-
+    cur_theme = user_settings.get("theme", "Light")
+    selected_theme = st.radio("Theme", theme_opts, index=theme_opts.index(cur_theme) if cur_theme in theme_opts else 0, horizontal=True)
     if st.button("Save Theme", type="primary", use_container_width=True):
         user_settings["theme"] = selected_theme
         st.session_state["status_toast"] = ("success", "Theme updated")
         st.rerun()
 
-    render_admin_stats(user_email)
-
-
-@st.dialog("Menu & Chat History")
-def open_menu_dialog():
-    if user_plan == "pro":
-        col_info, col_cancel = st.columns([0.65, 0.35], vertical_alignment="center")
-        with col_info:
-            st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
-            st.caption(user_email)
-        with col_cancel:
-            if st.button("Cancel Premium", key="cancel_pro_btn", use_container_width=True):
-                cancel_pro_subscription(user_email)
-                st.session_state["status_toast"] = ("info", "Premium cancelled successfully")
-                st.rerun()
-        st.caption(f"Plan: **PRO ({user_badge.upper()})**")
-    else:
-        used_today = get_daily_usage(user_id)
-        st.markdown(render_name_with_badge(user_full_name, False), unsafe_allow_html=True)
-        st.caption(user_email)
-        st.caption(f"Plan: **FREE ({used_today}/{FREE_DAILY_MSG_LIMIT} today)**")
-
-    if st.button("👑 Try Premium", type="primary", use_container_width=True):
-        st.session_state["active_page"] = "premium"
-        st.rerun()
-
-    if st.button("⚙️ Settings", use_container_width=True):
-        st.session_state["active_page"] = "settings"
-        st.rerun()
-
-    if st.button("🐞 Report Bug / Email Admin", use_container_width=True):
+    if st.button("🐞 Report Bug", use_container_width=True):
         st.session_state["open_bug_dialog"] = True
         st.rerun()
 
     if st.button("🚪 Logout", use_container_width=True):
         logout_user()
 
-    st.divider()
+    render_admin_stats(user_email)
+
+
+@st.dialog(" ")
+def open_menu_dialog():
+    # Gemini-inspired clean menu layout (no boring boxed buttons)
+    col_t, col_x = st.columns([0.82, 0.18], vertical_alignment="center")
+    with col_t:
+        st.markdown(f'<div class="gemini-menu-title">{AI_NAME}</div>', unsafe_allow_html=True)
+    with col_x:
+        if st.button("✕", key="close_menu_x_btn"):
+            st.rerun()
+
+    st.caption(f"{user_full_name} • {user_plan.upper()}")
+
     cur_chats = st.session_state[chats_key]
     cur_active = st.session_state[active_key]
 
-    if st.button("➕ New Chat", use_container_width=True):
-        st.session_state[active_key] = create_new_chat(user_id, cur_chats)
-        st.session_state["active_page"] = "chat"
-        st.rerun()
-
-    if st.button("🗑️ Delete Current Chat", use_container_width=True):
-        del cur_chats[cur_active]
-        save_all_chats(user_id, cur_chats)
-        st.session_state[active_key] = next(iter(cur_chats)) if cur_chats else create_new_chat(user_id, cur_chats)
-        st.session_state["active_page"] = "chat"
-        st.rerun()
-
-    if not st.session_state.get("confirm_clear_all_history"):
-        if st.button("🧹 Clear All History", use_container_width=True):
-            st.session_state["confirm_clear_all_history"] = True
-            st.rerun()
-    else:
-        st.warning("Are you sure to delete your all chat?")
-        c_cancel, c_confirm = st.columns(2)
-        with c_cancel:
-            if st.button("Cancel", key="cancel_clear_all_btn", use_container_width=True):
-                st.session_state["confirm_clear_all_history"] = False
-                st.rerun()
-        with c_confirm:
-            if st.button("Confirm", key="confirm_clear_all_btn", type="primary", use_container_width=True):
-                st.session_state[chats_key] = {}
-                save_all_chats(user_id, {})
-                st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key])
-                st.session_state["confirm_clear_all_history"] = False
-                st.session_state["active_page"] = "chat"
-                st.session_state["status_toast"] = ("info", "All chat history cleared")
-                st.rerun()
-
-    st.divider()
-    st.markdown("**Saved Chat History**")
-    for cid in reversed(list(cur_chats.keys())):
+    st.markdown('<div class="gemini-section-label">Chats</div>', unsafe_allow_html=True)
+    for cid in reversed(list(cur_chats.keys())[-12:]):
         item = cur_chats[cid]
-        label = f"{item.get('title', 'Chat')} ({item.get('updated_at', '')})"
-        if st.button(f"{'• ' if cid == cur_active else ''}{label}", key=f"dialog_chat_{user_id}_{cid}", use_container_width=True):
+        title = item.get("title", "Chat")
+        prefix = "▸ " if cid == cur_active else ""
+        if st.button(f"{prefix}{title}", key=f"gemini_hist_{user_id}_{cid}", use_container_width=True):
             st.session_state[active_key] = cid
             st.session_state["active_page"] = "chat"
             st.rerun()
+
+    st.divider()
+    b1, b2, b3 = st.columns([0.2, 0.45, 0.35], vertical_alignment="center")
+    with b1:
+        if st.button("⚙️", key="menu_settings_icon", help="Settings"):
+            st.session_state["active_page"] = "settings"
+            st.rerun()
+    with b2:
+        with st.container(key="menu_upgrade_btn"):
+            if st.button("✨ Upgrade", use_container_width=True):
+                st.session_state["active_page"] = "premium"
+                st.rerun()
+    with b3:
+        with st.container(key="menu_chat_btn"):
+            if st.button("✎ Chat", use_container_width=True):
+                st.session_state[active_key] = create_new_chat(user_id, cur_chats)
+                st.session_state["active_page"] = "chat"
+                st.rerun()
 
 
 @st.dialog("Send Image or Document")
 def open_attach_dialog():
     file = st.file_uploader("Choose an image or document", type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"])
-    caption = st.text_input("Write a message / edit instruction (optional)", placeholder="")
+    caption = st.text_input("Write a message / homework question (optional)", placeholder="")
     if file is not None:
         c1, c2 = st.columns(2)
         with c1:
@@ -1718,58 +1582,26 @@ def open_voice_dialog():
 
 @st.dialog("🐞 Report Bug to Admin")
 def open_bug_report_dialog():
-    st.caption(f"Admin Email: `{ADMIN_SUPPORT_EMAIL}`")
-    area = st.selectbox(
-        "কোথায় ত্রুটি হয়েছে?",
-        [
-            "Chat / AI Reply",
-            "Image Generate / Edit",
-            "Voice / File Upload",
-            "Login / Account",
-            "Premium / Card Payment",
-            "UI / Theme / Menu",
-            "Other",
-        ],
-    )
-    details = st.text_area(
-        "ত্রুটির বিবরণ লিখো",
-        placeholder="কী করছিলেন, কী এরর বা সমস্যা দেখেছেন...",
-        height=120,
-    )
-
-    subject = f"[Thara AI Bug] {area} - {user_email}"
-    body = (
-        f"User: {user_full_name} ({user_email})\n"
-        f"Area: {area}\n"
-        f"Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
-        f"Details:\n{(details or '').strip()}"
-    )
-
+    area = st.selectbox("কোথায় ত্রুটি হয়েছে?", ["Chat / AI Reply", "Image / Homework Solver", "Login / OTP", "UI / Menu", "Other"])
+    details = st.text_area("ত্রুটির বিবরণ লিখো", height=120)
     if st.button("Save Report", type="primary", use_container_width=True):
         if not (details or "").strip():
             st.error("আগে ত্রুটির বিবরণ লিখো।")
         else:
             save_bug_report(user_email, user_full_name, area, details)
             st.session_state["open_bug_dialog"] = False
-            st.session_state["status_toast"] = ("success", "Bug report saved for admin")
+            st.session_state["status_toast"] = ("success", "Bug report saved")
             st.rerun()
-
-    st.link_button(
-        "✉️ Open Email App to Admin",
-        build_mailto_link(subject, body),
-        use_container_width=True,
-    )
+    st.link_button("✉️ Email Admin", build_mailto_link(f"[Thara AI Bug] {area}", details or ""), use_container_width=True)
 
 
 if st.button("⋮", key="open_menu_btn", help="Menu & History"):
-    st.session_state["confirm_clear_all_history"] = False
     open_menu_dialog()
 
 if st.session_state.get("open_bug_dialog"):
     open_bug_report_dialog()
 
 active_page = st.session_state.setdefault("active_page", "chat")
-
 status_toast = st.session_state.pop("status_toast", None)
 if status_toast:
     kind, msg = status_toast
@@ -1779,12 +1611,10 @@ if active_page == "premium":
     st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
     render_premium_page()
     st.stop()
-
 if active_page == "checkout":
     st.markdown('<div class="hide-pill page-mode checkout-page"></div>', unsafe_allow_html=True)
     render_checkout_page()
     st.stop()
-
 if active_page == "settings":
     st.markdown('<div class="hide-pill page-mode"></div>', unsafe_allow_html=True)
     render_settings_page()
@@ -1793,15 +1623,14 @@ if active_page == "settings":
 _, top_header = st.columns([0.14, 0.86], vertical_alignment="center")
 with top_header:
     render_logo(AI_NAME)
-
 st.caption(f"An AI that helps your daily occurrences. Developed by {CREATOR_FULL_NAME}")
 
 messages = active_chat["messages"]
 
-for msg in messages:
+for idx, msg in enumerate(messages):
     with st.chat_message(msg["role"]):
         if msg.get("content"):
-            st.markdown(msg["content"])
+            render_message_content(msg["content"], idx)
         if msg.get("audio_path") and os.path.exists(msg["audio_path"]):
             st.audio(msg["audio_path"])
         if msg.get("image_path") and os.path.exists(msg["image_path"]):
@@ -1816,8 +1645,8 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     gemini_parts = pending_turn.get("gemini_parts", [])
 
     prev_messages = messages[:-1]
-    want_edit = image_path is not None or (is_image_edit_request(clean_text) and find_latest_image_path(prev_messages) is not None)
-    want_create = (not want_edit) and is_image_create_request(clean_text)
+    want_edit = image_path is not None and is_image_edit_request(clean_text)
+    want_create = (not image_path) and is_image_create_request(clean_text)
 
     with st.chat_message("assistant"):
         if want_edit or want_create:
@@ -1828,7 +1657,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                     source_image_path=src_img, is_edit=want_edit and src_img is not None,
                 )
             note = normalize_first_person_echo(note, clean_text)
-            st.markdown(note)
+            render_message_content(note)
             if out_img:
                 st.image(out_img, use_container_width=True)
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
@@ -1853,8 +1682,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                 contents_payload.append("Recent chat context:\n" + "\n".join(history_lines))
             if prior_assistant_replies:
                 contents_payload.append(
-                    "Previous assistant replies (do NOT repeat any phrasing, roast angle, or opening from these):\n- "
-                    + "\n- ".join(prior_assistant_replies)
+                    "Previous assistant replies (do NOT repeat phrasing/roasts):\n- " + "\n- ".join(prior_assistant_replies)
                 )
             contents_payload.append(f"Current user message: {clean_text}")
             contents_payload.extend(gemini_parts)
@@ -1897,7 +1725,7 @@ if pending_att or pending_voice:
             parts_lbl.append("Voice ready")
         st.caption(" | ".join(parts_lbl))
     with chip_cols[1]:
-        if st.button("✕", key="clear_pending_btn", help="Remove attachment"):
+        if st.button("✕", key="clear_pending_btn"):
             st.session_state.pop("pending_attachment", None)
             st.session_state.pop("pending_voice", None)
             st.rerun()
