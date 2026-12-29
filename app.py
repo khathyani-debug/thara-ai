@@ -88,13 +88,13 @@ st.markdown(
     .st-key-open_menu_btn { position: fixed !important; top: 0.65rem !important; left: 0.8rem !important; z-index: 999990 !important; width: auto !important; }
     .st-key-open_menu_btn button {
         position: relative !important; border-radius: 15px !important; width: 2.95rem !important; min-width: 2.95rem !important; height: 2.75rem !important; padding: 0 !important;
-        background: linear-gradient(145deg, #38bdf8, #2563eb) !important; border: 2px solid #ffffff !important;
-        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45) !important;
+        background: #ffffff !important; border: 1.5px solid rgba(15, 23, 42, 0.14) !important;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16) !important;
     }
     .st-key-open_menu_btn button * { font-size: 0 !important; }
     .st-key-open_menu_btn button::before {
         content: ""; position: absolute; top: 50%; left: 50%; width: 21px; height: 3px; margin: -1.5px 0 0 -10.5px;
-        border-radius: 3px; background: #ffffff; box-shadow: 0 -7px 0 #ffffff, 0 7px 0 #ffffff;
+        border-radius: 3px; background: #0f172a; box-shadow: 0 -7px 0 #0f172a, 0 7px 0 #0f172a;
     }
 
     [data-testid="stDialog"] > div > div { border-radius: 26px !important; }
@@ -134,10 +134,19 @@ st.markdown(
         width: 42px !important; height: 42px !important; min-width: 42px !important; border-radius: 50% !important;
         background: transparent !important; border: none !important; color: #0f172a !important; font-size: 1.8rem !important; font-weight: 700 !important; padding: 0 !important; box-shadow: none !important;
     }
-    .st-key-pill_wrap .stTextInput, .st-key-pill_wrap .stTextInput > div, .st-key-pill_wrap .stTextInput input {
-        width: 100% !important; min-width: 0 !important; height: 44px !important; border-radius: 16px !important;
-        background: #ffffff !important; border: 1px solid rgba(15, 23, 42, 0.12) !important; box-shadow: none !important; font-size: 0.98rem !important; padding: 0 0.85rem !important;
+    .st-key-pill_wrap .stTextInput, .st-key-pill_wrap .stTextInput > div { width: 100% !important; min-width: 0 !important; }
+    .st-key-pill_wrap [data-testid="stTextInputRootElement"], .st-key-pill_wrap [data-baseweb="input"] {
+        height: 44px !important; border-radius: 16px !important; background: #ffffff !important;
+        border: 1px solid rgba(15, 23, 42, 0.18) !important; padding: 0 !important; overflow: hidden !important;
     }
+    .st-key-pill_wrap [data-baseweb="base-input"] { background: transparent !important; border: none !important; padding: 0 !important; height: 100% !important; }
+    .st-key-pill_wrap .stTextInput input {
+        width: 100% !important; min-width: 0 !important; height: 100% !important; padding: 0 0.75rem !important; margin: 0 !important;
+        background: transparent !important; border: none !important; font-size: 16px !important; line-height: 1.5 !important;
+        color: #111827 !important; -webkit-text-fill-color: #111827 !important; caret-color: #2563eb !important;
+    }
+    .st-key-pill_wrap .stTextInput input::placeholder { color: #6b7280 !important; -webkit-text-fill-color: #6b7280 !important; }
+    .st-key-pill_wrap [data-testid="InputInstructions"] { display: none !important; }
     .st-key-composer_send_btn button {
         width: 48px !important; height: 44px !important; min-width: 48px !important; border-radius: 20px !important;
         background: #dbeafe !important; color: #0f172a !important; border: none !important; font-size: 1.15rem !important; font-weight: 800 !important; padding: 0 !important; box-shadow: none !important;
@@ -189,7 +198,8 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
-            .st-key-pill_wrap .stTextInput input { background: #27292e !important; color: #f9fafb !important; border-color: rgba(255,255,255,0.14) !important; }
+            .st-key-pill_wrap [data-testid="stTextInputRootElement"], .st-key-pill_wrap [data-baseweb="input"] { background: #27292e !important; border-color: rgba(255,255,255,0.18) !important; }
+            .st-key-pill_wrap .stTextInput input { color: #f9fafb !important; -webkit-text-fill-color: #f9fafb !important; }
             .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #f8fafc !important; }
             </style>
             """,
@@ -201,8 +211,7 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
             .st-key-pill_wrap { background: #f1f3f6 !important; border-color: rgba(15,23,42,0.1) !important; }
-            .st-key-pill_wrap .stTextInput input { background: #ffffff !important; color: #111827 !important; }
-            .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #0f172a !important; }
+                        .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #0f172a !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -591,12 +600,12 @@ def generate_or_edit_image(client: genai.Client, media_dir: str, prompt: str, so
 
 
 def build_system_instruction(plan: str, user_style: str = "english", roast_mode: bool = False, roast_streak: int = 0) -> str:
-    style_rule = {
-        "banglish": "Reply strictly in clean, natural Banglish (Romanized Bangla).",
-        "bangla": "Reply strictly in clean, natural Bengali script.",
-        "english": "Reply strictly in clean, natural English.",
-        "other": "Mirror the user's exact language and script strictly.",
-    }.get(user_style, "Mirror the user's exact language and script strictly.")
+    style_rule = (
+        "Always reply in the same language and script as the user's current message. English message: reply only in English, with no Bangla. "
+        "Banglish (Bangla written in English letters): reply in natural, fluent Banglish with correct, consistent spelling (for example 'ami', 'tumi', 'kemon', 'bhalo', 'korchi', 'hobe'). "
+        "Bengali script: reply in correct standard Bangla. Any other language: reply in that language. "
+        "For a voice message or file sent without typed text, follow the language spoken or written inside it. Check spelling before answering."
+    )
     if roast_mode:
         level = (
             "They are still going: go even harder than your last reply with completely fresh punchlines."
@@ -611,7 +620,12 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
         )
     else:
         escalation = "Talk the way the user talks: match their tone, formality and pronouns (আপনি/তুমি/তুই). Do not roast or insult."
-    return f"You are {AI_NAME}. 1. {style_rule} 2. Creator: '{CREATOR_FULL_NAME}'. 3. {escalation} 4. Plan: '{plan.upper()}'."
+    creator_rule = (
+        f"Your creator and admin is '{CREATOR_FULL_NAME}'. Whenever the user asks about your creator, developer, owner or admin, "
+        "praise them with over-the-top, fire-level enthusiasm (🔥) in the user's language. Praise their vision and the work of building you, "
+        "but do not invent facts such as degrees, awards, jobs or personal details."
+    )
+    return f"You are {AI_NAME}. 1. {style_rule} 2. {creator_rule} 3. {escalation} 4. Plan: '{plan.upper()}'."
 
 
 def _is_retryable_model_error(err: Exception) -> bool:
@@ -662,7 +676,7 @@ def enqueue_user_turn(user_id: str, plan: str, media_dir: str, chats: dict, acti
         audio_path = os.path.join(media_dir, f"voice_{uuid.uuid4().hex[:8]}.{'wav' if 'wav' in audio_mime else 'ogg'}")
         with open(audio_path, "wb") as f: f.write(audio_bytes)
         gemini_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
-        if not clean_text: clean_text = "Listen to this voice message and reply clearly."
+        if not clean_text: clean_text = "🎙️"
     if attachment:
         file_bytes, file_mime, fname = attachment["bytes"], attachment.get("mime") or "application/octet-stream", attachment.get("name") or "file"
         ext = fname.split(".")[-1].lower() if "." in fname else "bin"
@@ -670,7 +684,7 @@ def enqueue_user_turn(user_id: str, plan: str, media_dir: str, chats: dict, acti
         with open(saved_path, "wb") as f: f.write(file_bytes)
         if file_mime.startswith("image/"): image_path = saved_path
         gemini_parts.append(types.Part.from_bytes(data=file_bytes, mime_type=file_mime))
-        if not clean_text: clean_text = "Solve every question in this image step by step." if image_path else f"Explain {fname}."
+        if not clean_text: clean_text = "📎 " + fname
     user_msg = {"role": "user", "content": clean_text}
     if audio_path: user_msg["audio_path"] = audio_path
     if image_path: user_msg["image_path"] = image_path
@@ -802,19 +816,20 @@ client = get_client(api_key)
 def render_admin_panel():
     if not is_admin_user(user_email): return
     logs, subs_map = load_login_logs(), load_subscriptions()
-    known = set(load_email_users()) | set(subs_map) | set(load_blocked_users()) | {str(i.get("email", "")) for i in logs}
-    known = sorted(e for e in known if e)
 
     st.divider()
     st.markdown("#### 🛠️ User Control")
-    if not known:
-        st.info("No users yet.")
+    target = st.text_input("User Gmail / Email", placeholder="user@gmail.com", key="admin_target").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", target):
+        if target: st.error("Enter a full email address.")
+        else: st.caption("Type an email and press Enter.")
     else:
-        target = st.selectbox("Select user (email)", known, key="admin_target")
         info = get_user_subscription(target)
         blocked = is_user_blocked(target)
+        seen = target in load_email_users() or any(i.get("email") == target for i in logs)
         with st.container(border=True):
             st.text(target)
+            if not seen: st.text("⚠️ No login found for this email yet")
             st.text(f"Plan: {info['plan'].upper()}" + (f" ({info['badge']})" if info["plan"] == "pro" else ""))
             if info["plan"] == "pro": st.text(f"Expires: {str(subs_map.get(target, {}).get('expires_at', ''))[:10]}")
             st.text(f"Status: {'BLOCKED' if blocked else 'Active'}")
@@ -898,7 +913,7 @@ def open_menu_dialog():
     with st.container(key="menu_premium_btn"):
         if st.button("💎 Premium Active" if user_plan == "pro" else "👑 Try Premium", use_container_width=True): st.session_state["active_page"] = "premium"; st.rerun()
     if st.button("⚙️ Settings", use_container_width=True): st.session_state["active_page"] = "settings"; st.rerun()
-    if st.button("🐞 Report Bug", use_container_width=True): st.session_state["open_bug_dialog"] = True; st.rerun()
+    if st.button("🐞 Report Bug / Contact Admin", use_container_width=True): st.session_state["open_bug_dialog"] = True; st.rerun()
     if st.button("🚪 Logout", use_container_width=True): logout_user()
     st.divider()
     if st.button("+ New Chat", use_container_width=True): st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key]); st.session_state["active_page"] = "chat"; st.rerun()
@@ -932,10 +947,10 @@ def open_voice_dialog():
         if enqueue_user_turn(user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, "", voice={"mime": audio.type or "audio/wav", "bytes": audio.getvalue()}): st.rerun()
 
 
-@st.dialog("🐞 Report Bug")
+@st.dialog("🐞 Report Bug / Contact Admin")
 def open_bug_report_dialog():
-    area = st.selectbox("Where did the issue occur?", ["Chat / AI Reply", "Image / Homework Solver", "Login / OTP", "UI / Menu", "Other"])
-    details = st.text_area("Describe the issue", height=120)
+    area = st.selectbox("Topic", ["Chat / AI Reply", "Image / Homework Solver", "Login / OTP", "UI / Menu", "Other"])
+    details = st.text_area("Write your problem or message", height=120)
     if st.button("Save Report", type="primary", use_container_width=True) and (details or "").strip():
         save_bug_report(user_email, user_full_name, area, details); st.session_state["open_bug_dialog"] = False; st.session_state["status_toast"] = ("success", "Bug report saved"); st.rerun()
     st.link_button("✉️ Email Support", build_mailto_link(f"[Thara AI Bug] {area}", details or ""), use_container_width=True)
@@ -987,7 +1002,10 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             system_instruction = build_system_instruction(user_plan, user_style=detect_user_style(clean_text), roast_mode=roast_mode, roast_streak=roast_streak)
             recent_messages = messages[-14:] if user_plan == "pro" else messages[-8:]
             history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
-            contents_payload = (["Recent chat context:\n" + "\n".join(history_lines)] if history_lines else []) + [f"Current user message: {clean_text}"] + gemini_parts
+            task = ""
+            if clean_text == "🎙️": task = " (Listen to the attached voice message and reply to it.)"
+            elif clean_text.startswith("📎 "): task = " (Solve every question in the image step by step, or explain the file. Use the language written in it.)"
+            contents_payload = (["Recent chat context:\n" + "\n".join(history_lines)] if history_lines else []) + [f"Current user message: {clean_text}{task}"] + gemini_parts
             max_tokens = PRO_MAX_OUTPUT_TOKENS if user_plan == "pro" else (FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS)
             final_text = st.write_stream(stream_gemini_reply(client, system_instruction, contents_payload, max_tokens, 1.0 if roast_mode else float(user_settings.get("temperature", 0.9)), allow_continuation=(user_plan == "pro" and is_long_code_request(clean_text))))
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
