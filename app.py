@@ -1,12 +1,14 @@
 import hashlib
+import html
 import json
 import os
 import re
 import secrets
+import shutil
 import time
 import uuid
-from datetime import datetime, timedelta
-from urllib.parse import urlencode
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote, urlencode
 
 import requests
 import streamlit as st
@@ -38,7 +40,6 @@ PROMO_BLACK_DAYS = 15
 PROMO_BLUE_DAYS = 30
 
 CARD_PLAN_DURATIONS = {"7 Days": 7, "15 Days": 15, "1 Month": 30, "1 Year": 365}
-CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
 BADGE_OPTIONS = ["Gold", "Blue", "Black"]
 
 FREE_DAILY_MSG_LIMIT = 70
@@ -104,27 +105,10 @@ st.markdown(
     [data-testid="stChatMessageAvatarUser"], [data-testid="stChatMessageAvatarAssistant"] { display: none !important; }
     [data-testid="stChatMessage"] { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0.35rem 0 !important; width: 100% !important; display: flex !important; }
 
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { justify-content: flex-end !important; padding: 0.5rem 0.6rem !important; }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) { justify-content: flex-start !important; padding: 0.5rem 0.4rem !important; }
-
-    /* cloud shape: rounded body + two puffs on top */
-    [data-testid="stChatMessageContent"] {
-        position: relative !important; overflow: visible !important; margin-top: 24px !important; border: none !important;
-        border-radius: 30px !important; padding: 0.95rem 1.35rem !important; overflow-wrap: anywhere !important;
-        filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.16));
-    }
-    [data-testid="stChatMessageContent"]::before, [data-testid="stChatMessageContent"]::after {
-        content: ""; position: absolute; border-radius: 50%; background: inherit; z-index: -1;
-    }
-    [data-testid="stChatMessageContent"]::before { width: 46px; height: 46px; top: -20px; left: 22px; }
-    [data-testid="stChatMessageContent"]::after { width: 32px; height: 32px; top: -13px; left: 58px; }
-
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-        display: inline-block !important; flex: 0 1 auto !important; width: fit-content !important; min-width: 110px !important; max-width: min(78%, 460px) !important;
-        margin-left: auto !important; color: #0f172a !important; font-size: 0.98rem !important; font-weight: 700 !important; background: #dbeafe !important;
-    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { justify-content: flex-end !important; padding: 0.5rem 0.35rem !important; }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) { justify-content: flex-start !important; }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-        display: block !important; max-width: 94% !important; background: #f1f5f9 !important;
+        display: block !important; background: transparent !important; padding: 0 !important; max-width: 94% !important;
     }
 
     .ai-disclaimer { font-size: 0.78rem; color: #6b7280; margin-top: 0.25rem; }
@@ -173,8 +157,33 @@ st.markdown(
 )
 
 
+def cloud_css(fill: str, line: str, text: str) -> str:
+    """Cloud-shaped user bubble: a scalloped SVG outline that grows with the message."""
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'>"
+        "<path d='M30 12A17 17 0 0 1 60 12A14 14 0 0 1 78 30A17 17 0 0 1 78 60A14 14 0 0 1 60 78"
+        "A17 17 0 0 1 30 78A14 14 0 0 1 12 60A17 17 0 0 1 12 30A14 14 0 0 1 30 12Z' "
+        f"fill='{fill}' stroke='{line}' stroke-width='2.4' stroke-linejoin='round'/></svg>"
+    )
+    bubble = '[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]'
+    return f"""<style>
+    {bubble} {{
+        display: inline-block !important; flex: 0 1 auto !important; width: fit-content !important;
+        min-width: 130px !important; max-width: min(82%, 480px) !important; margin-left: auto !important;
+        background: transparent !important; box-shadow: none !important;
+        border-style: solid !important; border-width: 26px !important; border-radius: 0 !important;
+        border-image: url("data:image/svg+xml,{quote(svg)}") 30 fill / 26px / 0 round !important;
+        padding: 0 4px !important; text-align: center !important; overflow-wrap: anywhere !important;
+        color: {text} !important; font-size: 0.98rem !important; font-weight: 700 !important;
+    }}
+    {bubble} > div {{ width: 100% !important; }}
+    {bubble} p {{ color: {text} !important; margin: 0 !important; text-align: center !important; }}
+    </style>"""
+
+
 def apply_theme_css(theme_mode: str) -> None:
-    if theme_mode == "Dark":
+    dark = theme_mode == "Dark"
+    if dark:
         st.markdown(
             """
             <style>
@@ -182,12 +191,6 @@ def apply_theme_css(theme_mode: str) -> None:
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap .stTextInput input { background: #27292e !important; color: #f9fafb !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #f8fafc !important; }
-            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-                color: #f8fafc !important; background: #25466f !important;
-            }
-            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-                color: #f3f4f6 !important; background: #222936 !important;
-            }
             </style>
             """,
             unsafe_allow_html=True,
@@ -204,6 +207,8 @@ def apply_theme_css(theme_mode: str) -> None:
             """,
             unsafe_allow_html=True,
         )
+    colors = ("#1f2937", "#e2e8f0", "#f8fafc") if dark else ("#ffffff", "#334155", "#0f172a")
+    st.markdown(cloud_css(*colors), unsafe_allow_html=True)
 
 
 def normalize_badge_color(badge: str) -> str:
@@ -226,7 +231,7 @@ def get_fb_badge_svg(badge_color: str) -> str:
 
 
 def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "blue") -> str:
-    safe_name = (full_name or "User").strip()
+    safe_name = html.escape((full_name or "User").strip())
     return f'<div class="pro-name-row"><span>{safe_name}</span>{get_fb_badge_svg(badge_color) if is_pro else ""}</div>'
 
 
@@ -351,6 +356,12 @@ def is_user_blocked(email: str) -> bool:
     return isinstance(entry, dict) and bool(entry.get("blocked", False))
 
 
+def set_user_blocked(email: str, blocked: bool) -> None:
+    data = load_blocked_users()
+    data[(email or "").strip().lower()] = {"blocked": blocked, "updated_at": datetime.now().isoformat()}
+    _write_json(os.path.join(USAGE_DIR, "blocked_users.json"), data)
+
+
 def load_login_logs() -> list:
     data = _read_json(os.path.join(USAGE_DIR, "login_logs.json"), [])
     return data if isinstance(data, list) else []
@@ -404,18 +415,6 @@ def cancel_pro_subscription(email: str) -> None:
     subs = load_subscriptions()
     subs[norm] = {"plan": "free", "cancelled_at": datetime.now().isoformat()}
     _write_json(os.path.join(USAGE_DIR, "subscriptions.json"), subs)
-
-
-def is_valid_card_number(card_num: str) -> bool:
-    return 13 <= len(re.sub(r"\D", "", card_num or "")) <= 19
-
-
-def is_valid_expiry(expiry: str) -> bool:
-    m = re.match(r"^(0[1-9]|1[0-2])/(\d{2})$", (expiry or "").strip())
-    if not m: return False
-    month, year = int(m.group(1)), 2000 + int(m.group(2))
-    now = datetime.now()
-    return (year > now.year) or (year == now.year and month >= now.month)
 
 
 def sanitize_user_id(raw_uid: str) -> str:
@@ -472,6 +471,12 @@ def clear_current_chat(user_id: str, chats: dict, active_id: str) -> None:
         save_all_chats(user_id, chats)
 
 
+def clear_all_history(user_key: str, chats: dict) -> str:
+    chats.clear()
+    shutil.rmtree(os.path.join(MEDIA_DIR, sanitize_user_id(user_key)), ignore_errors=True)
+    return create_new_chat(user_key, chats)
+
+
 def build_google_auth_url(oauth_cfg: dict, state: str) -> str:
     return f"{GOOGLE_AUTH_URL}?{urlencode({'client_id': oauth_cfg['client_id'], 'redirect_uri': oauth_cfg['redirect_uri'], 'response_type': 'code', 'scope': 'openid email profile', 'state': state, 'prompt': 'select_account'})}"
 
@@ -485,15 +490,20 @@ def exchange_code_for_user(oauth_cfg: dict, code: str) -> dict:
     info = info_resp.json()
     email = str(info.get("email") or "").strip().lower()
     fn, ln = str(info.get("given_name") or "").strip(), str(info.get("family_name") or "").strip()
-    return {"email": email, "first_name": fn, "last_name": ln, "full_name": str(info.get("name") or "").strip() or f"{fn} {ln}".strip() or email.split("@")[0], "picture": str(info.get("picture") or "").strip()}
+    return {"method": "Google", "email": email, "first_name": fn, "last_name": ln, "full_name": str(info.get("name") or "").strip() or f"{fn} {ln}".strip() or email.split("@")[0], "picture": str(info.get("picture") or "").strip()}
+
+
+def now_bd() -> datetime:
+    return datetime.now(timezone(timedelta(hours=6)))
 
 
 def record_login_event(user_info: dict) -> None:
     path = os.path.join(USAGE_DIR, "login_logs.json")
     logs = load_login_logs()
     email = (user_info.get("email") or "").strip().lower()
-    logs.append({"user_key": email_to_google_key(email), "email": email, "full_name": user_info.get("full_name", ""), "logged_in_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+    logs.append({"user_key": email_to_google_key(email), "email": email, "full_name": user_info.get("full_name", ""), "method": user_info.get("method", "Email"), "logged_in_at": now_bd().strftime("%Y-%m-%d %H:%M:%S")})
     _write_json(path, logs)
+    st.session_state["login_logged"] = True
 
 
 def logout_user() -> None:
@@ -589,12 +599,12 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
     }.get(user_style, "Mirror the user's exact language and script strictly.")
     if roast_mode:
         level = (
-            "ULTRA PRO MAX: they are still going, so hit much harder than your last reply with completely fresh punchlines."
+            "They are still going: go even harder than your last reply with completely fresh punchlines."
             if roast_streak >= 1
-            else "PRO MAX: come in blazing from the very first line."
+            else "Come in blazing from the very first line."
         )
         escalation = (
-            f"ROAST MODE. If, and only if, the message insults you or your creator '{CREATOR_FULL_NAME}', fire back with a savage, fire-level, witty roast, "
+            f"ROAST MODE. If, and only if, the message insults you or your creator '{CREATOR_FULL_NAME}', fire back with an ULTRA PRO MAX, full-fire, savage and witty roast (4-6 punchy lines, 🔥), "
             f"defending your creator. In Bangla or Banglish use only 'তুই/তোর/তোকে' (tui/tor/toke), never 'আপনি/তুমি'. No apology, no lecture. {level} "
             "Roast their words, logic and behaviour. Never use slurs, sexual abuse, threats, or attacks on family, religion, ethnicity, gender or body. "
             "If the insult is aimed at someone else, or the user seems genuinely hurt or in distress, do not roast; reply normally and kindly."
@@ -789,6 +799,51 @@ def get_client(key: str): return genai.Client(api_key=key)
 client = get_client(api_key)
 
 
+def render_admin_panel():
+    if not is_admin_user(user_email): return
+    logs, subs_map = load_login_logs(), load_subscriptions()
+    known = set(load_email_users()) | set(subs_map) | set(load_blocked_users()) | {str(i.get("email", "")) for i in logs}
+    known = sorted(e for e in known if e)
+
+    st.divider()
+    st.markdown("#### 🛠️ User Control")
+    if not known:
+        st.info("No users yet.")
+    else:
+        target = st.selectbox("Select user (email)", known, key="admin_target")
+        info = get_user_subscription(target)
+        blocked = is_user_blocked(target)
+        with st.container(border=True):
+            st.text(target)
+            st.text(f"Plan: {info['plan'].upper()}" + (f" ({info['badge']})" if info["plan"] == "pro" else ""))
+            if info["plan"] == "pro": st.text(f"Expires: {str(subs_map.get(target, {}).get('expires_at', ''))[:10]}")
+            st.text(f"Status: {'BLOCKED' if blocked else 'Active'}")
+        if blocked:
+            if st.button("✅ Unblock User", use_container_width=True): set_user_blocked(target, False); st.rerun()
+        elif st.button("🚫 Block User", use_container_width=True, disabled=is_admin_user(target)):
+            set_user_blocked(target, True); st.rerun()
+        days = int(st.number_input("Premium days", min_value=1, max_value=3650, value=30, step=1))
+        badge = st.selectbox("Badge color", BADGE_OPTIONS)
+        if st.button("👑 Give Premium", type="primary", use_container_width=True):
+            activate_pro_subscription(target, "ADMIN", badge, days, f"{days} Days")
+            st.session_state["status_toast"] = ("success", f"Premium given to {target}"); st.rerun()
+        if st.button("❌ Cancel Premium", use_container_width=True, disabled=info["plan"] != "pro"):
+            cancel_pro_subscription(target); st.session_state["status_toast"] = ("success", "Premium cancelled"); st.rerun()
+
+    st.divider()
+    st.markdown("#### 🕒 Login Details")
+    if not logs:
+        st.info("No logins yet.")
+        return
+    with st.container(height=420):
+        for entry in reversed(logs[-200:]):
+            date_part, _, time_part = str(entry.get("logged_in_at", "")).partition(" ")
+            with st.container(border=True):
+                st.text(f"📧 {entry.get('email', '')}")
+                st.text(f"👤 {entry.get('full_name', '')}  ({entry.get('method', '-')})")
+                st.text(f"📅 {date_part}   ⏰ {time_part}")
+
+
 def render_settings_page():
     if st.button("← Back to Chat", key="back_to_chat_btn"): st.session_state["active_page"] = "chat"; st.rerun()
     st.markdown("### ⚙️ Settings")
@@ -801,29 +856,21 @@ def render_settings_page():
     if is_admin_user(user_email):
         st.divider()
         logs, email_users, blocked_map, subs_map = load_login_logs(), load_email_users(), load_blocked_users(), load_subscriptions()
-        today_str = datetime.now().strftime("%Y-%m-%d")
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total Users", len(email_users))
-        m2.metric("Logins Today", sum(1 for i in logs if str(i.get("logged_in_at", "")).startswith(today_str)))
+        m2.metric("Logins Today", sum(1 for i in logs if str(i.get("logged_in_at", "")).startswith(now_bd().strftime("%Y-%m-%d"))))
         m3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
         m4.metric("PRO Users", count_active_pro_users(subs_map))
         st.download_button("⬇️ Download User Backup JSON", data=json.dumps({"email_users": email_users, "login_logs": logs, "subscriptions": subs_map, "blocked": blocked_map}, ensure_ascii=False, indent=2), file_name="thara_users_backup.json", mime="application/json", use_container_width=True)
+        render_admin_panel()
 
 
 def render_checkout_page():
     if st.button("← Back to Premium", key="back_to_chat_btn"): st.session_state["active_page"] = "premium"; st.rerun()
+    st.markdown("### 👑 Get Premium")
     duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
-    card_type = st.selectbox("Card Type", CARD_OPTIONS)
-    card_holder, card_number = st.text_input("Cardholder Name"), st.text_input("Card Number")
-    c_exp, c_cvv = st.columns(2)
-    with c_exp: expiry = st.text_input("Expiry (MM/YY)", max_chars=5)
-    with c_cvv: cvv = st.text_input("CVV", type="password", max_chars=4)
-    if st.button("Pay & Activate PRO", type="primary", use_container_width=True):
-        if not card_holder.strip() or not is_valid_card_number(card_number) or not is_valid_expiry(expiry) or len(re.sub(r"\D", "", cvv or "")) not in (3, 4):
-            st.error("Invalid card details.")
-        else:
-            activate_pro_subscription(user_email, f"CARD-{card_type.upper()}", "gold", CARD_PLAN_DURATIONS[duration_label], duration_label)
-            st.session_state["active_page"] = "chat"; st.session_state["status_toast"] = ("success", "Payment successful"); st.rerun()
+    st.info("Online payment is not available yet. Send a request and the admin will activate Premium.")
+    st.link_button("✉️ Request Premium", f"mailto:{ADMIN_SUPPORT_EMAIL}?subject={quote('Premium request')}&body={quote(f'Account: {user_email}, Duration: {duration_label}')}", use_container_width=True)
 
 
 def render_premium_page():
@@ -856,6 +903,17 @@ def open_menu_dialog():
     st.divider()
     if st.button("+ New Chat", use_container_width=True): st.session_state[active_key] = create_new_chat(user_id, st.session_state[chats_key]); st.session_state["active_page"] = "chat"; st.rerun()
     if st.button("🧹 Clear This Chat", use_container_width=True): clear_current_chat(user_id, st.session_state[chats_key], st.session_state[active_key]); st.rerun()
+    if st.button("🗑️ Clear All History", use_container_width=True):
+        st.session_state[active_key] = clear_all_history(user_id, st.session_state[chats_key])
+        st.session_state.pop("pending_turn", None); st.session_state["active_page"] = "chat"; st.rerun()
+    st.divider()
+    st.markdown("**💬 Chat History**")
+    saved = [(cid, chat) for cid, chat in reversed(list(st.session_state[chats_key].items())) if chat.get("messages")]
+    if not saved: st.caption("No saved chats yet.")
+    for cid, chat in saved:
+        mark = "🟢 " if cid == st.session_state[active_key] else ""
+        if st.button(f"{mark}{chat.get('title', 'Chat')} · {chat.get('updated_at', '')}", key=f"history_{cid}", use_container_width=True):
+            st.session_state[active_key] = cid; st.session_state["active_page"] = "chat"; st.rerun()
 
 
 @st.dialog(" ")
