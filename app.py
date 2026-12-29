@@ -78,7 +78,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.3rem !important;
-        padding-bottom: 9.8rem !important;
+        padding-bottom: 10.5rem !important;
         max-width: 980px !important;
     }
 
@@ -115,6 +115,7 @@ st.markdown(
 
     .hide-pill .st-key-pill_wrap { display: none !important; }
 
+    /* Bright white glowing 3-line menu button */
     .st-key-open_menu_btn {
         position: fixed !important;
         top: 0.65rem !important;
@@ -131,7 +132,7 @@ st.markdown(
         background: linear-gradient(145deg, #ffffff, #eef4ff) !important;
         color: #0f172a !important;
         border: 1.5px solid rgba(59, 130, 246, 0.35) !important;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.65), 0 8px 22px rgba(37, 99, 235, 0.25) !important;
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7), 0 8px 22px rgba(37, 99, 235, 0.25) !important;
     }
 
     [data-testid="stDialog"] > div > div { border-radius: 26px !important; }
@@ -163,7 +164,7 @@ st.markdown(
         min-width: 0 !important;
         max-width: min(72%, 440px) !important;
         margin-left: auto !important;
-        padding: 0.95rem 1.45rem !important;
+        padding: 0.92rem 1.4rem !important;
         color: #0f172a !important;
         font-size: 0.98rem !important;
         font-weight: 700 !important;
@@ -178,7 +179,6 @@ st.markdown(
             radial-gradient(circle at 92% 55%, #f1f6ff 0 16px, transparent 17px),
             radial-gradient(circle at 75% 90%, #e8f1ff 0 18px, transparent 19px),
             radial-gradient(circle at 45% 94%, #e8f1ff 0 20px, transparent 21px),
-            radial-gradient(circle at 18% 88%, #eef5ff 0 17px, transparent 18px),
             linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%) !important;
         border-radius: 34px !important;
         box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
@@ -206,17 +206,17 @@ st.markdown(
     .fb-verified-badge { display: inline-flex; width: 20px; height: 20px; }
     .fb-verified-badge svg { width: 20px; height: 20px; }
 
-    /* Wide full-width typing box inside composer pill */
+    /* Clean single-row composer bar: [+] [Wide Input] [↑] [Mic] */
     .st-key-pill_wrap {
         position: fixed !important;
-        bottom: 1.5rem !important;
+        bottom: 1.25rem !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
-        width: min(820px, calc(100vw - 0.9rem)) !important;
+        width: min(860px, calc(100vw - 0.75rem)) !important;
         z-index: 999980 !important;
         background: #ffffff !important;
-        border-radius: 26px !important;
-        padding: 0.55rem 0.65rem !important;
+        border-radius: 28px !important;
+        padding: 0.5rem 0.6rem !important;
         box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16) !important;
         border: 1px solid rgba(15, 23, 42, 0.1) !important;
     }
@@ -227,68 +227,72 @@ st.markdown(
         align-items: center !important;
         gap: 0.35rem !important;
     }
-    .st-key-pill_wrap [data-testid="stColumn"]:nth-child(1) { flex: 0 0 46px !important; width: 46px !important; }
-    .st-key-pill_wrap [data-testid="stColumn"]:nth-child(2) { flex: 1 1 auto !important; width: 100% !important; }
-    .st-key-pill_wrap [data-testid="stColumn"]:nth-child(3) { flex: 0 0 44px !important; width: 44px !important; }
-
-    .st-key-pill_wrap [data-testid="stForm"] { border: none !important; padding: 0 !important; margin: 0 !important; }
-    .st-key-pill_wrap [data-testid="stForm"] [data-testid="stColumn"]:nth-child(1) {
-        flex: 1 1 auto !important;
+    .st-key-pill_wrap [data-testid="stColumn"] {
+        min-width: 0 !important;
+        padding: 0 !important;
+    }
+    .st-key-pill_wrap .stButton,
+    .st-key-pill_wrap .stButton > button {
         width: 100% !important;
     }
-    .st-key-pill_wrap [data-testid="stForm"] [data-testid="stColumn"]:nth-child(2) {
-        flex: 0 0 48px !important;
-        width: 48px !important;
-    }
-    .st-key-pill_wrap .stTextInput,
-    .st-key-pill_wrap .stTextInput > div,
-    .st-key-pill_wrap .stTextInput input {
-        width: 100% !important;
-        border: none !important;
-        background: transparent !important;
-        box-shadow: none !important;
-        font-size: 1.02rem !important;
-        height: 2.75rem !important;
-    }
 
-    .st-key-composer_plus_btn,
+    /* Left + button */
     .st-key-composer_plus_btn button {
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
         width: 44px !important;
         height: 44px !important;
+        min-width: 44px !important;
         border-radius: 50% !important;
         background: #eef4ff !important;
         border: 1.5px solid rgba(15, 23, 42, 0.18) !important;
         color: #0f172a !important;
-        font-size: 2rem !important;
+        font-size: 1.9rem !important;
         font-weight: 900 !important;
-        opacity: 1 !important;
-        visibility: visible !important;
+        line-height: 1 !important;
         padding: 0 !important;
+        box-shadow: none !important;
     }
-    .st-key-composer_mic_btn button {
-        border: none !important;
-        background: transparent !important;
-        width: 42px !important;
-        height: 42px !important;
-        padding: 0 !important;
-        border-radius: 999px !important;
-        color: #111827 !important;
+
+    /* Wide message input */
+    .st-key-pill_wrap .stTextInput,
+    .st-key-pill_wrap .stTextInput > div,
+    .st-key-pill_wrap .stTextInput input {
+        width: 100% !important;
+        border: 1px solid rgba(15, 23, 42, 0.12) !important;
+        border-radius: 20px !important;
+        background: #f8fafc !important;
+        box-shadow: none !important;
+        font-size: 1rem !important;
+        height: 44px !important;
+        padding: 0 0.9rem !important;
     }
-    .st-key-pill_wrap button[kind="primaryFormSubmit"],
-    .st-key-pill_wrap button[data-testid="stBaseButton-primaryFormSubmit"] {
+
+    /* Send button right next to input */
+    .st-key-composer_send_btn button {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        border-radius: 50% !important;
         background: #a8d1ff !important;
         color: #0f172a !important;
         border: none !important;
-        width: 46px !important;
-        height: 46px !important;
-        min-width: 46px !important;
-        border-radius: 999px !important;
+        font-size: 1.35rem !important;
+        font-weight: 800 !important;
         padding: 0 !important;
-        font-size: 1.4rem !important;
-        font-weight: 700 !important;
+        box-shadow: none !important;
+    }
+
+    /* Far-right mic button */
+    .st-key-composer_mic_btn button {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        border-radius: 50% !important;
+        background: #f1f5f9 !important;
+        border: 1px solid rgba(15, 23, 42, 0.12) !important;
+        color: #0f172a !important;
+        font-size: 1.2rem !important;
+        padding: 0 !important;
+        box-shadow: none !important;
     }
 
     .plus-handle { width: 44px; height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.55); margin: 0 auto 0.85rem auto; }
@@ -308,9 +312,9 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
-            .st-key-pill_wrap input { color: #f9fafb !important; }
+            .st-key-pill_wrap .stTextInput input { background: #27292e !important; color: #f9fafb !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-composer_plus_btn button { background: #273244 !important; color: #fff !important; }
-            .st-key-composer_mic_btn button { color: #f8fafc !important; }
+            .st-key-composer_mic_btn button { background: #273244 !important; color: #f8fafc !important; }
             [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
                 color: #f8fafc !important;
                 background:
@@ -332,9 +336,9 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
             .st-key-pill_wrap { background: #ffffff !important; border-color: rgba(15,23,42,0.1) !important; }
-            .st-key-pill_wrap input { color: #111827 !important; }
+            .st-key-pill_wrap .stTextInput input { background: #f8fafc !important; color: #111827 !important; }
             .st-key-composer_plus_btn button { background: #eef4ff !important; color: #0f172a !important; }
-            .st-key-composer_mic_btn button { color: #111827 !important; }
+            .st-key-composer_mic_btn button { background: #f1f5f9 !important; color: #0f172a !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -371,21 +375,6 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "blu
     if is_pro:
         return f'<div class="pro-name-row"><span>{safe_name}</span>{get_fb_badge_svg(badge_color)}</div>'
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
-
-
-def render_mic_icon_html() -> None:
-    st.markdown(
-        """
-        <div style="display:flex;align-items:center;justify-content:center;height:2.6rem;pointer-events:none;margin-bottom:-2.95rem;position:relative;z-index:2;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-                <path d="M5 10v1a7 7 0 0 0 14 0v-1"></path>
-                <line x1="12" y1="18" x2="12" y2="22"></line>
-            </svg>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 def render_message_content(text: str, msg_idx: int = 0) -> None:
@@ -959,7 +948,6 @@ oauth_cfg = get_oauth_config()
 query_params = st.query_params
 oauth_error = query_params.get("error", "")
 auth_code = query_params.get("code", "")
-returned_state = query_params.get("state", "")
 
 if oauth_error:
     st.error(f"Google login was cancelled or failed: {oauth_error}")
@@ -1163,7 +1151,6 @@ def render_settings_page():
         m3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
         m4.metric("PRO Users", count_active_pro_users(subs_map))
 
-        # JSON backup download for reboot safety
         backup_payload = json.dumps({"email_users": email_users, "login_logs": logs, "subscriptions": subs_map, "blocked": blocked_map}, ensure_ascii=False, indent=2)
         st.download_button("⬇️ Download User Backup JSON", data=backup_payload, file_name="thara_users_backup.json", mime="application/json", use_container_width=True)
 
@@ -1432,24 +1419,23 @@ if pending_att or pending_voice or mode_prefix:
             st.rerun()
 
 msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
-submitted = False
-typed_text = ""
 
 with st.container(key="pill_wrap"):
-    c_plus, c_form, c_mic = st.columns([0.11, 0.78, 0.11], vertical_alignment="center")
+    c_plus, c_input, c_send, c_mic = st.columns([0.11, 0.67, 0.11, 0.11], vertical_alignment="center")
     with c_plus:
         if st.button("+", key="composer_plus_btn", help="More options"):
             open_attach_dialog()
-    with c_form:
-        with st.form(key=f"pill_form_{active_key}_{msg_counter}", clear_on_submit=True):
-            fc_input, fc_send = st.columns([0.86, 0.14], vertical_alignment="center")
-            with fc_input:
-                typed_text = st.text_input("Message", placeholder="Ask Thara AI...", label_visibility="collapsed")
-            with fc_send:
-                submitted = st.form_submit_button("↑", type="primary", help="Send message")
+    with c_input:
+        typed_text = st.text_input(
+            "Message",
+            placeholder="Ask Thara AI...",
+            label_visibility="collapsed",
+            key=f"composer_input_{active_key}_{msg_counter}",
+        )
+    with c_send:
+        submitted = st.button("↑", key="composer_send_btn", help="Send message")
     with c_mic:
-        render_mic_icon_html()
-        if st.button(" ", key="composer_mic_btn", help="Record & send voice"):
+        if st.button("🎙️", key="composer_mic_btn", help="Record & send voice"):
             open_voice_dialog()
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
