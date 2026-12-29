@@ -72,8 +72,8 @@ st.markdown(
     }
 
     .block-container {
-        padding-top: 3.2rem !important;
-        padding-bottom: 9.2rem !important;
+        padding-top: 3.3rem !important;
+        padding-bottom: 9.4rem !important;
         max-width: 980px !important;
     }
 
@@ -144,6 +144,7 @@ st.markdown(
         display: none !important;
     }
 
+    /* Bright white glowing 3-line menu button (replaces dark 3-dots) */
     .st-key-open_menu_btn {
         position: fixed !important;
         top: 0.65rem !important;
@@ -152,21 +153,30 @@ st.markdown(
         width: auto !important;
     }
     .st-key-open_menu_btn button {
-        border-radius: 14px !important;
-        min-width: 2.65rem !important;
-        height: 2.65rem !important;
-        padding: 0 0.8rem !important;
-        font-size: 1.3rem !important;
-        font-weight: 700 !important;
-        background: linear-gradient(135deg, #111827, #1f2937) !important;
-        color: #f9fafb !important;
-        border: 1px solid rgba(255, 255, 255, 0.16) !important;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
+        border-radius: 15px !important;
+        min-width: 2.85rem !important;
+        height: 2.75rem !important;
+        padding: 0 0.82rem !important;
+        font-size: 1.38rem !important;
+        font-weight: 800 !important;
+        background: linear-gradient(145deg, #ffffff, #eef4ff) !important;
+        color: #0f172a !important;
+        border: 1.5px solid rgba(59, 130, 246, 0.35) !important;
+        box-shadow:
+            0 0 0 3px rgba(255, 255, 255, 0.55),
+            0 8px 22px rgba(37, 99, 235, 0.22) !important;
+        transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    }
+    .st-key-open_menu_btn button:hover {
+        transform: translateY(-1px) !important;
+        box-shadow:
+            0 0 0 4px rgba(255, 255, 255, 0.85),
+            0 10px 26px rgba(37, 99, 235, 0.32) !important;
     }
 
     [data-testid="stDialog"] > div > div {
-        border-radius: 22px !important;
-        padding: 0.7rem 0.65rem 1rem 0.65rem !important;
+        border-radius: 26px !important;
+        padding: 0.7rem 0.75rem 1.1rem 0.75rem !important;
     }
 
     .st-key-menu_premium_btn button {
@@ -207,24 +217,61 @@ st.markdown(
         display: flex !important;
     }
 
+    /* Dynamic cloud-shaped user message bubble */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         justify-content: flex-end !important;
+        padding: 0.45rem 0.25rem !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+        position: relative !important;
         display: inline-block !important;
-        background: rgba(148, 163, 184, 0.16) !important;
-        border: 1px solid rgba(148, 163, 184, 0.25) !important;
-        border-radius: 16px 16px 4px 16px !important;
-        padding: 0.56rem 0.92rem !important;
+        background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%) !important;
+        color: #0f172a !important;
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+        border-radius: 26px 26px 8px 28px / 22px 24px 10px 26px !important;
+        padding: 0.7rem 1.12rem !important;
         margin-left: auto !important;
+        margin-right: 0.35rem !important;
         width: fit-content !important;
         min-width: 0 !important;
-        max-width: min(85%, 560px) !important;
+        max-width: min(76%, 520px) !important;
         text-align: left !important;
-        font-size: 1rem !important;
+        font-size: 0.98rem !important;
         font-weight: 600 !important;
+        line-height: 1.45 !important;
         overflow-wrap: anywhere !important;
         word-break: break-word !important;
+        box-shadow:
+            0 8px 20px rgba(15, 23, 42, 0.08),
+            inset 0 2px 6px rgba(255, 255, 255, 0.9) !important;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::before {
+        content: "" !important;
+        position: absolute !important;
+        top: -8px !important;
+        right: 18px !important;
+        width: 34px !important;
+        height: 16px !important;
+        border-radius: 999px !important;
+        background: inherit !important;
+        border-top: 1px solid rgba(148, 163, 184, 0.25) !important;
+        pointer-events: none !important;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::after {
+        content: "" !important;
+        position: absolute !important;
+        bottom: -4px !important;
+        right: -5px !important;
+        width: 14px !important;
+        height: 14px !important;
+        border-radius: 50% !important;
+        background: inherit !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        pointer-events: none !important;
+    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {
+        margin: 0 !important;
+        color: inherit !important;
     }
 
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
@@ -273,17 +320,18 @@ st.markdown(
         display: block;
     }
 
+    /* Composer pill matching reference image */
     .st-key-pill_wrap {
         position: fixed !important;
-        bottom: 2.15rem !important;
+        bottom: 1.65rem !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
-        width: min(760px, calc(100vw - 1.2rem)) !important;
+        width: min(760px, calc(100vw - 1.1rem)) !important;
         z-index: 999980 !important;
-        background: #f4f6f9 !important;
-        border-radius: 999px !important;
-        padding: 0.42rem 0.65rem !important;
-        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14) !important;
+        background: #ffffff !important;
+        border-radius: 28px !important;
+        padding: 0.55rem 0.7rem !important;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14) !important;
         border: 1px solid rgba(15, 23, 42, 0.08) !important;
     }
     .st-key-pill_wrap [data-testid="stHorizontalBlock"] {
@@ -291,7 +339,7 @@ st.markdown(
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         align-items: center !important;
-        gap: 0.25rem !important;
+        gap: 0.3rem !important;
     }
     .st-key-pill_wrap [data-testid="stColumn"] {
         min-width: 0 !important;
@@ -314,31 +362,77 @@ st.markdown(
         box-shadow: none !important;
         outline: none !important;
         font-size: 1rem !important;
-        height: 2.5rem !important;
+        height: 2.65rem !important;
     }
-    .st-key-composer_plus_btn button,
+
+    /* Bold larger + icon button */
+    .st-key-composer_plus_btn button {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        width: 2.9rem !important;
+        height: 2.9rem !important;
+        padding: 0 !important;
+        border-radius: 999px !important;
+        font-size: 2.05rem !important;
+        font-weight: 400 !important;
+        color: #111827 !important;
+        line-height: 1 !important;
+    }
+
+    /* Clean mic button */
     .st-key-composer_mic_btn button {
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
-        width: 2.5rem !important;
-        height: 2.5rem !important;
+        width: 2.8rem !important;
+        height: 2.8rem !important;
         padding: 0 !important;
         border-radius: 999px !important;
-        font-size: 1.35rem !important;
+        color: #111827 !important;
     }
+
+    /* Soft sky-blue circular send button (↑) */
     .st-key-pill_wrap button[kind="primaryFormSubmit"],
     .st-key-pill_wrap button[data-testid="stBaseButton-primaryFormSubmit"] {
-        background: #dcebff !important;
+        background: #a8d1ff !important;
         color: #0f172a !important;
         border: none !important;
-        width: 2.85rem !important;
-        height: 2.85rem !important;
-        min-width: 2.85rem !important;
+        width: 3.1rem !important;
+        height: 3.1rem !important;
+        min-width: 3.1rem !important;
         border-radius: 999px !important;
         padding: 0 !important;
-        font-size: 1.15rem !important;
-        font-weight: 600 !important;
+        font-size: 1.45rem !important;
+        font-weight: 700 !important;
+    }
+
+    /* Plus sheet styling */
+    .plus-handle {
+        width: 44px;
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.55);
+        margin: 0 auto 0.85rem auto;
+    }
+    .plus-row-title {
+        font-size: 1.04rem;
+        font-weight: 700;
+        line-height: 1.25;
+        margin: 0;
+    }
+    .plus-row-sub {
+        font-size: 0.88rem;
+        opacity: 0.72;
+        margin: 0.1rem 0 0 0;
+    }
+    .plus-pill-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.18);
+        font-size: 0.85rem;
+        font-weight: 600;
     }
     </style>
     """,
@@ -354,6 +448,16 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
+            .st-key-composer_plus_btn button,
+            .st-key-composer_mic_btn button { color: #f8fafc !important; }
+            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+                background: linear-gradient(180deg, #273244 0%, #1b2432 100%) !important;
+                color: #f8fafc !important;
+                border-color: rgba(148, 163, 184, 0.28) !important;
+                box-shadow:
+                    0 8px 22px rgba(0, 0, 0, 0.35),
+                    inset 0 2px 6px rgba(255, 255, 255, 0.08) !important;
+            }
             </style>
             """,
             unsafe_allow_html=True,
@@ -363,8 +467,15 @@ def apply_theme_css(theme_mode: str) -> None:
             """
             <style>
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
-            .st-key-pill_wrap { background: #f4f6f9 !important; border-color: rgba(15,23,42,0.08) !important; }
+            .st-key-pill_wrap { background: #ffffff !important; border-color: rgba(15,23,42,0.08) !important; }
             .st-key-pill_wrap input { color: #111827 !important; }
+            .st-key-composer_plus_btn button,
+            .st-key-composer_mic_btn button { color: #111827 !important; }
+            [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+                background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%) !important;
+                color: #0f172a !important;
+                border-color: rgba(148, 163, 184, 0.35) !important;
+            }
             </style>
             """,
             unsafe_allow_html=True,
@@ -410,6 +521,22 @@ def render_name_with_badge(full_name: str, is_pro: bool, badge_color: str = "blu
     return f'<div class="pro-name-row"><span>{safe_name}</span></div>'
 
 
+def render_mic_icon_html() -> None:
+    st.markdown(
+        """
+        <div style="display:flex;align-items:center;justify-content:center;height:2.6rem;pointer-events:none;margin-bottom:-2.95rem;position:relative;z-index:2;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                <path d="M5 10v1a7 7 0 0 0 14 0v-1"></path>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="8" y1="22" x2="16" y2="22"></line>
+            </svg>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_message_content(text: str, msg_idx: int = 0) -> None:
     if not text:
         return
@@ -422,7 +549,7 @@ def render_message_content(text: str, msg_idx: int = 0) -> None:
 
 
 def get_default_settings() -> dict:
-    return {"theme": "Light", "temperature": 0.8}
+    return {"theme": "Light", "temperature": 0.8, "personal_intel": True}
 
 
 def load_saved_user_settings_map() -> dict:
@@ -446,6 +573,7 @@ def save_user_settings_to_disk(user_email: str, settings: dict) -> None:
     data[norm] = {
         "theme": settings.get("theme", "Light"),
         "temperature": float(settings.get("temperature", 0.8)),
+        "personal_intel": bool(settings.get("personal_intel", True)),
         "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
     with open(USER_SETTINGS_FILE, "w", encoding="utf-8") as f:
@@ -464,6 +592,8 @@ def get_user_settings(user_id: str, user_email: str = "") -> dict:
                 merged["theme"] = saved["theme"]
             if isinstance(saved.get("temperature"), (int, float)):
                 merged["temperature"] = float(saved["temperature"])
+            if "personal_intel" in saved:
+                merged["personal_intel"] = bool(saved["personal_intel"])
         st.session_state[key] = merged
     else:
         for k, v in defaults.items():
@@ -922,7 +1052,7 @@ def logout_user() -> None:
         "google_user", "login_logged", "oauth_state", "pending_attachment", "pending_voice",
         "pending_turn", "confirm_clear_all_history", "confirm_cancel_premium", "active_page",
         "status_toast", "open_bug_dialog", "auth_step", "auth_email", "auth_pwd_hash",
-        "auth_otp", "auth_otp_exp",
+        "auth_otp", "auth_otp_exp", "composer_mode_prefix",
     ]:
         st.session_state.pop(k, None)
     st.query_params.clear()
@@ -1797,25 +1927,103 @@ def open_menu_dialog():
             st.rerun()
 
 
-@st.dialog("Send Image or Document")
+@st.dialog(" ")
 def open_attach_dialog():
-    file = st.file_uploader("Choose an image or document", type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"])
-    caption = st.text_input("Write a message / homework question (optional)", placeholder="")
-    if file is not None:
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("Send Now", type="primary", use_container_width=True):
-                if enqueue_user_turn(
-                    user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, caption,
-                    attachment={"name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue()},
-                ):
+    st.markdown('<div class="plus-handle"></div>', unsafe_allow_html=True)
+
+    # Top 3 cards matching reference: Photos / Camera / Avatar
+    t1, t2, t3 = st.columns(3)
+    with t1:
+        if st.button("🖼️\nPhotos", use_container_width=True, key="plus_photos_btn"):
+            st.session_state["plus_panel"] = "upload"
+            st.rerun()
+    with t2:
+        if st.button("📷\nCamera", use_container_width=True, key="plus_camera_btn"):
+            st.session_state["plus_panel"] = "camera"
+            st.rerun()
+    with t3:
+        if st.button("🙂\nAvatar", use_container_width=True, key="plus_avatar_btn"):
+            st.session_state["composer_mode_prefix"] = "Create a stylish avatar portrait of "
+            st.rerun()
+
+    panel = st.session_state.get("plus_panel", "upload")
+    if panel == "camera":
+        cam_file = st.camera_input("Take a photo")
+        if cam_file is not None:
+            st.session_state["pending_attachment"] = {
+                "name": cam_file.name or "camera.jpg",
+                "mime": cam_file.type or "image/jpeg",
+                "bytes": cam_file.getvalue(),
+            }
+            st.session_state["status_toast"] = ("success", "Photo attached")
+            st.rerun()
+    else:
+        file = st.file_uploader(
+            "Choose an image or document",
+            type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "docx"],
+            key="plus_file_uploader",
+        )
+        caption = st.text_input("Write a message / homework question (optional)", placeholder="", key="plus_caption")
+        if file is not None:
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button("Send Now", type="primary", use_container_width=True):
+                    if enqueue_user_turn(
+                        user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, caption,
+                        attachment={"name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue()},
+                    ):
+                        st.rerun()
+            with c2:
+                if st.button("Attach Only", use_container_width=True):
+                    st.session_state["pending_attachment"] = {
+                        "name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue(),
+                    }
                     st.rerun()
-        with c2:
-            if st.button("Attach Only", use_container_width=True):
-                st.session_state["pending_attachment"] = {
-                    "name": file.name, "mime": file.type or "application/octet-stream", "bytes": file.getvalue(),
-                }
-                st.rerun()
+
+    st.divider()
+
+    # Structured feature rows matching reference image
+    rows = [
+        ("🎨", "Create images", "Visualize and edit", "Create a detailed image of ", None),
+        ("🎬", "Video", "Generate with Veo", None, "Upgrade" if user_plan != "pro" else "Active"),
+        ("🎵", "Create music", "Make audio tracks", "Write lyrics and chord progression for a song about ", None),
+        ("📑", "Canvas", "Code, write, or make slides", "Build a clean structured outline/code in canvas for ", None),
+        ("🔬", "Deep research", "Get detailed reports", "Do a deep research report on ", None),
+        ("📖", "Guided learning", "Get step-by-step help", "Teach me step-by-step with questions about ", None),
+    ]
+    for idx, (icon, title, sub, prefix, badge) in enumerate(rows):
+        c_icon, c_txt, c_act = st.columns([0.14, 0.62, 0.24], vertical_alignment="center")
+        with c_icon:
+            st.markdown(f"<div style='font-size:1.35rem;text-align:center;'>{icon}</div>", unsafe_allow_html=True)
+        with c_txt:
+            st.markdown(f'<div class="plus-row-title">{title}</div><div class="plus-row-sub">{sub}</div>', unsafe_allow_html=True)
+        with c_act:
+            if badge == "Upgrade":
+                if st.button("Upgrade", key=f"plus_upgrade_{idx}", use_container_width=True):
+                    st.session_state["active_page"] = "premium"
+                    st.rerun()
+            elif badge == "Active":
+                st.markdown('<span class="plus-pill-badge">Active</span>', unsafe_allow_html=True)
+            else:
+                if st.button("Use", key=f"plus_use_{idx}", use_container_width=True):
+                    st.session_state["composer_mode_prefix"] = prefix
+                    st.rerun()
+
+    # Personal Intelligence (Labs) toggle
+    pi_col1, pi_col2, pi_col3 = st.columns([0.14, 0.62, 0.24], vertical_alignment="center")
+    with pi_col1:
+        st.markdown("<div style='font-size:1.35rem;text-align:center;'>✨</div>", unsafe_allow_html=True)
+    with pi_col2:
+        st.markdown(
+            '<div class="plus-row-title">Personal Intelli... <span class="plus-pill-badge">Labs</span></div>'
+            '<div class="plus-row-sub">Personalize chat if helpful</div>',
+            unsafe_allow_html=True,
+        )
+    with pi_col3:
+        pi_val = st.toggle("Labs", value=bool(user_settings.get("personal_intel", True)), label_visibility="collapsed", key="plus_labs_toggle")
+        if pi_val != bool(user_settings.get("personal_intel", True)):
+            user_settings["personal_intel"] = pi_val
+            save_user_settings_to_disk(user_email, user_settings)
 
 
 @st.dialog("Voice Input")
@@ -1844,7 +2052,7 @@ def open_bug_report_dialog():
     st.link_button("✉️ Email Support", build_mailto_link(f"[Thara AI Bug] {area}", details or ""), use_container_width=True)
 
 
-if st.button("⋮", key="open_menu_btn", help="Menu"):
+if st.button("☰", key="open_menu_btn", help="Menu"):
     open_menu_dialog()
 
 if st.session_state.get("open_bug_dialog"):
@@ -1965,10 +2173,13 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
 
 pending_att = st.session_state.get("pending_attachment")
 pending_voice = st.session_state.get("pending_voice")
-if pending_att or pending_voice:
+mode_prefix = st.session_state.get("composer_mode_prefix", "")
+if pending_att or pending_voice or mode_prefix:
     chip_cols = st.columns([0.82, 0.18])
     with chip_cols[0]:
         parts_lbl = []
+        if mode_prefix:
+            parts_lbl.append(f"Mode: {mode_prefix.strip()}")
         if pending_att:
             parts_lbl.append(f"Attachment: {pending_att['name']}")
         if pending_voice:
@@ -1978,6 +2189,7 @@ if pending_att or pending_voice:
         if st.button("✕", key="clear_pending_btn"):
             st.session_state.pop("pending_attachment", None)
             st.session_state.pop("pending_voice", None)
+            st.session_state.pop("composer_mode_prefix", None)
             st.rerun()
 
 msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
@@ -1987,7 +2199,7 @@ typed_text = ""
 with st.container(key="pill_wrap"):
     c_plus, c_form, c_mic = st.columns([0.11, 0.78, 0.11], vertical_alignment="center")
     with c_plus:
-        if st.button("＋", key="composer_plus_btn", help="Send image or document"):
+        if st.button("+", key="composer_plus_btn", help="More options"):
             open_attach_dialog()
     with c_form:
         with st.form(key=f"pill_form_{active_key}_{msg_counter}", clear_on_submit=True):
@@ -1995,17 +2207,20 @@ with st.container(key="pill_wrap"):
             with fc_input:
                 typed_text = st.text_input("Message", placeholder="Ask Thara AI...", label_visibility="collapsed")
             with fc_send:
-                submitted = st.form_submit_button("➤", type="primary", help="Send message")
+                submitted = st.form_submit_button("↑", type="primary", help="Send message")
     with c_mic:
-        if st.button("🎤", key="composer_mic_btn", help="Record & send voice"):
+        render_mic_icon_html()
+        if st.button(" ", key="composer_mic_btn", help="Record & send voice"):
             open_voice_dialog()
 
 if submitted and (typed_text.strip() or pending_att or pending_voice):
+    final_prompt = f"{mode_prefix}{typed_text}".strip() if mode_prefix else typed_text.strip()
     if enqueue_user_turn(
-        user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, typed_text,
+        user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, final_prompt,
         attachment=pending_att, voice=pending_voice,
     ):
         st.session_state.pop("pending_attachment", None)
         st.session_state.pop("pending_voice", None)
+        st.session_state.pop("composer_mode_prefix", None)
         st.session_state[f"msg_counter_{active_key}"] = msg_counter + 1
         st.rerun()
