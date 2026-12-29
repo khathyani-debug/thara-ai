@@ -73,7 +73,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.3rem !important;
-        padding-bottom: 9.4rem !important;
+        padding-bottom: 9.6rem !important;
         max-width: 980px !important;
     }
 
@@ -217,60 +217,54 @@ st.markdown(
         display: flex !important;
     }
 
-    /* Dynamic cloud-shaped user message bubble */
+    /* Dynamic cloud-shaped user message bubble (scales with text length) */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         justify-content: flex-end !important;
-        padding: 0.45rem 0.25rem !important;
+        padding: 0.75rem 0.4rem !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
         position: relative !important;
-        display: inline-block !important;
-        background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%) !important;
-        color: #0f172a !important;
-        border: 1px solid rgba(148, 163, 184, 0.35) !important;
-        border-radius: 26px 26px 8px 28px / 22px 24px 10px 26px !important;
-        padding: 0.7rem 1.12rem !important;
-        margin-left: auto !important;
-        margin-right: 0.35rem !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         width: fit-content !important;
-        min-width: 0 !important;
-        max-width: min(76%, 520px) !important;
-        text-align: left !important;
+        min-width: 72px !important;
+        max-width: min(74%, 460px) !important;
+        margin-left: auto !important;
+        margin-right: 0.4rem !important;
+        padding: 1.05rem 1.55rem !important;
+        color: #0f172a !important;
         font-size: 0.98rem !important;
-        font-weight: 600 !important;
-        line-height: 1.45 !important;
+        font-weight: 700 !important;
+        line-height: 1.4 !important;
+        overflow: visible !important;
         overflow-wrap: anywhere !important;
         word-break: break-word !important;
-        box-shadow:
-            0 8px 20px rgba(15, 23, 42, 0.08),
-            inset 0 2px 6px rgba(255, 255, 255, 0.9) !important;
+        background:
+            radial-gradient(circle at 18% 12%, #ffffff 0 22px, transparent 23px),
+            radial-gradient(circle at 48% 4%,  #ffffff 0 26px, transparent 27px),
+            radial-gradient(circle at 78% 14%, #ffffff 0 22px, transparent 23px),
+            radial-gradient(circle at 92% 52%, #f1f6ff 0 20px, transparent 21px),
+            radial-gradient(circle at 74% 92%, #e8f1ff 0 22px, transparent 23px),
+            radial-gradient(circle at 44% 96%, #e8f1ff 0 24px, transparent 25px),
+            radial-gradient(circle at 16% 88%, #eef5ff 0 21px, transparent 22px),
+            radial-gradient(circle at 6%  50%, #ffffff 0 21px, transparent 22px),
+            linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%) !important;
+        border-radius: 36px !important;
+        border: none !important;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
     }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::before {
-        content: "" !important;
-        position: absolute !important;
-        top: -8px !important;
-        right: 18px !important;
-        width: 34px !important;
-        height: 16px !important;
-        border-radius: 999px !important;
-        background: inherit !important;
-        border-top: 1px solid rgba(148, 163, 184, 0.25) !important;
-        pointer-events: none !important;
-    }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::before,
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::after {
-        content: "" !important;
-        position: absolute !important;
-        bottom: -4px !important;
-        right: -5px !important;
-        width: 14px !important;
-        height: 14px !important;
-        border-radius: 50% !important;
-        background: inherit !important;
-        border: 1px solid rgba(148, 163, 184, 0.28) !important;
-        pointer-events: none !important;
+        display: none !important;
+        content: none !important;
     }
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stMarkdownContainer"],
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {
+        position: relative !important;
+        z-index: 2 !important;
         margin: 0 !important;
+        width: fit-content !important;
         color: inherit !important;
     }
 
@@ -345,6 +339,12 @@ st.markdown(
         min-width: 0 !important;
         flex: 0 0 auto !important;
     }
+    .st-key-pill_wrap [data-testid="stColumn"]:nth-child(1) {
+        flex: 0 0 48px !important;
+        width: 48px !important;
+        min-width: 48px !important;
+        margin-right: 4px !important;
+    }
     .st-key-pill_wrap [data-testid="stColumn"]:nth-child(2) {
         flex: 1 1 auto !important;
     }
@@ -365,19 +365,26 @@ st.markdown(
         height: 2.65rem !important;
     }
 
-    /* Bold larger + icon button */
+    /* Bold visible + icon button on left */
+    .st-key-composer_plus_btn,
     .st-key-composer_plus_btn button {
-        border: none !important;
-        background: transparent !important;
-        box-shadow: none !important;
-        width: 2.9rem !important;
-        height: 2.9rem !important;
-        padding: 0 !important;
-        border-radius: 999px !important;
-        font-size: 2.05rem !important;
-        font-weight: 400 !important;
-        color: #111827 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 46px !important;
+        height: 46px !important;
+        min-width: 46px !important;
+        border-radius: 50% !important;
+        background: #eef4ff !important;
+        border: 1.5px solid rgba(15, 23, 42, 0.16) !important;
+        color: #0f172a !important;
+        font-size: 2rem !important;
+        font-weight: 900 !important;
         line-height: 1 !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        padding: 0 !important;
+        box-shadow: none !important;
     }
 
     /* Clean mic button */
@@ -448,15 +455,25 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
             .st-key-pill_wrap input { color: #f9fafb !important; }
-            .st-key-composer_plus_btn button,
+            .st-key-composer_plus_btn button {
+                background: #273244 !important;
+                border-color: rgba(255,255,255,0.22) !important;
+                color: #ffffff !important;
+            }
             .st-key-composer_mic_btn button { color: #f8fafc !important; }
             [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-                background: linear-gradient(180deg, #273244 0%, #1b2432 100%) !important;
                 color: #f8fafc !important;
-                border-color: rgba(148, 163, 184, 0.28) !important;
-                box-shadow:
-                    0 8px 22px rgba(0, 0, 0, 0.35),
-                    inset 0 2px 6px rgba(255, 255, 255, 0.08) !important;
+                background:
+                    radial-gradient(circle at 18% 12%, #2c3a4f 0 22px, transparent 23px),
+                    radial-gradient(circle at 48% 4%,  #2c3a4f 0 26px, transparent 27px),
+                    radial-gradient(circle at 78% 14%, #2c3a4f 0 22px, transparent 23px),
+                    radial-gradient(circle at 92% 52%, #232f42 0 20px, transparent 21px),
+                    radial-gradient(circle at 74% 92%, #1d2738 0 22px, transparent 23px),
+                    radial-gradient(circle at 44% 96%, #1d2738 0 24px, transparent 25px),
+                    radial-gradient(circle at 16% 88%, #222e40 0 21px, transparent 22px),
+                    radial-gradient(circle at 6%  50%, #2c3a4f 0 21px, transparent 22px),
+                    linear-gradient(180deg, #2c3a4f 0%, #1b2432 100%) !important;
+                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35) !important;
             }
             </style>
             """,
@@ -469,12 +486,24 @@ def apply_theme_css(theme_mode: str) -> None:
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
             .st-key-pill_wrap { background: #ffffff !important; border-color: rgba(15,23,42,0.08) !important; }
             .st-key-pill_wrap input { color: #111827 !important; }
-            .st-key-composer_plus_btn button,
+            .st-key-composer_plus_btn button {
+                background: #eef4ff !important;
+                border-color: rgba(15,23,42,0.16) !important;
+                color: #0f172a !important;
+            }
             .st-key-composer_mic_btn button { color: #111827 !important; }
             [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-                background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%) !important;
                 color: #0f172a !important;
-                border-color: rgba(148, 163, 184, 0.35) !important;
+                background:
+                    radial-gradient(circle at 18% 12%, #ffffff 0 22px, transparent 23px),
+                    radial-gradient(circle at 48% 4%,  #ffffff 0 26px, transparent 27px),
+                    radial-gradient(circle at 78% 14%, #ffffff 0 22px, transparent 23px),
+                    radial-gradient(circle at 92% 52%, #f1f6ff 0 20px, transparent 21px),
+                    radial-gradient(circle at 74% 92%, #e8f1ff 0 22px, transparent 23px),
+                    radial-gradient(circle at 44% 96%, #e8f1ff 0 24px, transparent 25px),
+                    radial-gradient(circle at 16% 88%, #eef5ff 0 21px, transparent 22px),
+                    radial-gradient(circle at 6%  50%, #ffffff 0 21px, transparent 22px),
+                    linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%) !important;
             }
             </style>
             """,
@@ -1931,7 +1960,6 @@ def open_menu_dialog():
 def open_attach_dialog():
     st.markdown('<div class="plus-handle"></div>', unsafe_allow_html=True)
 
-    # Top 3 cards matching reference: Photos / Camera / Avatar
     t1, t2, t3 = st.columns(3)
     with t1:
         if st.button("🖼️\nPhotos", use_container_width=True, key="plus_photos_btn"):
@@ -1982,7 +2010,6 @@ def open_attach_dialog():
 
     st.divider()
 
-    # Structured feature rows matching reference image
     rows = [
         ("🎨", "Create images", "Visualize and edit", "Create a detailed image of ", None),
         ("🎬", "Video", "Generate with Veo", None, "Upgrade" if user_plan != "pro" else "Active"),
@@ -2009,7 +2036,6 @@ def open_attach_dialog():
                     st.session_state["composer_mode_prefix"] = prefix
                     st.rerun()
 
-    # Personal Intelligence (Labs) toggle
     pi_col1, pi_col2, pi_col3 = st.columns([0.14, 0.62, 0.24], vertical_alignment="center")
     with pi_col1:
         st.markdown("<div style='font-size:1.35rem;text-align:center;'>✨</div>", unsafe_allow_html=True)
