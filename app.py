@@ -78,7 +78,7 @@ st.markdown(
 
     .block-container {
         padding-top: 3.3rem !important;
-        padding-bottom: 10.5rem !important;
+        padding-bottom: 9.8rem !important;
         max-width: 980px !important;
     }
 
@@ -115,7 +115,7 @@ st.markdown(
 
     .hide-pill .st-key-pill_wrap { display: none !important; }
 
-    /* Bright white glowing 3-line menu button */
+    /* Bright white 3-line menu button */
     .st-key-open_menu_btn {
         position: fixed !important;
         top: 0.65rem !important;
@@ -152,10 +152,10 @@ st.markdown(
         display: flex !important;
     }
 
-    /* Dynamic cloud user bubble: shrinks on short text, grows on long text */
+    /* Dynamic cloud user bubble */
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
         justify-content: flex-end !important;
-        padding: 0.75rem 0.35rem !important;
+        padding: 0.7rem 0.35rem !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
         position: relative !important;
@@ -164,29 +164,17 @@ st.markdown(
         min-width: 0 !important;
         max-width: min(72%, 440px) !important;
         margin-left: auto !important;
-        padding: 0.92rem 1.4rem !important;
+        padding: 0.85rem 1.35rem !important;
         color: #0f172a !important;
         font-size: 0.98rem !important;
         font-weight: 700 !important;
         line-height: 1.4 !important;
-        overflow: visible !important;
         overflow-wrap: anywhere !important;
         word-break: break-word !important;
-        background:
-            radial-gradient(circle at 18% 15%, #ffffff 0 18px, transparent 19px),
-            radial-gradient(circle at 52% 8%,  #ffffff 0 22px, transparent 23px),
-            radial-gradient(circle at 82% 18%, #ffffff 0 18px, transparent 19px),
-            radial-gradient(circle at 92% 55%, #f1f6ff 0 16px, transparent 17px),
-            radial-gradient(circle at 75% 90%, #e8f1ff 0 18px, transparent 19px),
-            radial-gradient(circle at 45% 94%, #e8f1ff 0 20px, transparent 21px),
-            linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%) !important;
-        border-radius: 34px !important;
+        background: linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%) !important;
+        border-radius: 34px 34px 12px 34px !important;
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
         box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
-    }
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::before,
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"]::after {
-        display: none !important;
-        content: none !important;
     }
     [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {
         margin: 0 !important;
@@ -206,7 +194,7 @@ st.markdown(
     .fb-verified-badge { display: inline-flex; width: 20px; height: 20px; }
     .fb-verified-badge svg { width: 20px; height: 20px; }
 
-    /* Clean single-row composer bar: [+] [Wide Input] [↑] [Mic] */
+    /* Clean bottom composer pill */
     .st-key-pill_wrap {
         position: fixed !important;
         bottom: 1.25rem !important;
@@ -216,7 +204,7 @@ st.markdown(
         z-index: 999980 !important;
         background: #ffffff !important;
         border-radius: 28px !important;
-        padding: 0.5rem 0.6rem !important;
+        padding: 0.5rem 0.65rem !important;
         box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16) !important;
         border: 1px solid rgba(15, 23, 42, 0.1) !important;
     }
@@ -227,50 +215,31 @@ st.markdown(
         align-items: center !important;
         gap: 0.35rem !important;
     }
-    .st-key-pill_wrap [data-testid="stColumn"] {
-        min-width: 0 !important;
-        padding: 0 !important;
-    }
-    .st-key-pill_wrap .stButton,
-    .st-key-pill_wrap .stButton > button {
-        width: 100% !important;
-    }
-
-    /* Left + button */
-    .st-key-composer_plus_btn button {
-        width: 44px !important;
-        height: 44px !important;
-        min-width: 44px !important;
-        border-radius: 50% !important;
-        background: #eef4ff !important;
-        border: 1.5px solid rgba(15, 23, 42, 0.18) !important;
-        color: #0f172a !important;
-        font-size: 1.9rem !important;
-        font-weight: 900 !important;
-        line-height: 1 !important;
-        padding: 0 !important;
-        box-shadow: none !important;
-    }
-
-    /* Wide message input */
     .st-key-pill_wrap .stTextInput,
     .st-key-pill_wrap .stTextInput > div,
     .st-key-pill_wrap .stTextInput input {
         width: 100% !important;
-        border: 1px solid rgba(15, 23, 42, 0.12) !important;
-        border-radius: 20px !important;
-        background: #f8fafc !important;
+        border: none !important;
+        background: transparent !important;
         box-shadow: none !important;
         font-size: 1rem !important;
-        height: 44px !important;
-        padding: 0 0.9rem !important;
+        height: 42px !important;
     }
-
-    /* Send button right next to input */
+    .st-key-composer_plus_btn button {
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        border-radius: 50% !important;
+        background: #eef4ff !important;
+        color: #0f172a !important;
+        font-size: 1.8rem !important;
+        font-weight: 900 !important;
+        padding: 0 !important;
+    }
     .st-key-composer_send_btn button {
-        width: 44px !important;
-        height: 44px !important;
-        min-width: 44px !important;
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
         border-radius: 50% !important;
         background: #a8d1ff !important;
         color: #0f172a !important;
@@ -278,17 +247,14 @@ st.markdown(
         font-size: 1.35rem !important;
         font-weight: 800 !important;
         padding: 0 !important;
-        box-shadow: none !important;
     }
-
-    /* Far-right mic button */
     .st-key-composer_mic_btn button {
-        width: 44px !important;
-        height: 44px !important;
-        min-width: 44px !important;
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
         border-radius: 50% !important;
-        background: #f1f5f9 !important;
-        border: 1px solid rgba(15, 23, 42, 0.12) !important;
+        background: transparent !important;
+        border: none !important;
         color: #0f172a !important;
         font-size: 1.2rem !important;
         padding: 0 !important;
@@ -312,19 +278,12 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #0e1117 !important; color: #f3f4f6 !important; }
             .st-key-pill_wrap { background: #1e1f22 !important; border-color: rgba(255,255,255,0.14) !important; }
-            .st-key-pill_wrap .stTextInput input { background: #27292e !important; color: #f9fafb !important; border-color: rgba(255,255,255,0.14) !important; }
+            .st-key-pill_wrap input { color: #f9fafb !important; }
             .st-key-composer_plus_btn button { background: #273244 !important; color: #fff !important; }
-            .st-key-composer_mic_btn button { background: #273244 !important; color: #f8fafc !important; }
+            .st-key-composer_mic_btn button { color: #f8fafc !important; }
             [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
                 color: #f8fafc !important;
-                background:
-                    radial-gradient(circle at 18% 15%, #2c3a4f 0 18px, transparent 19px),
-                    radial-gradient(circle at 52% 8%,  #2c3a4f 0 22px, transparent 23px),
-                    radial-gradient(circle at 82% 18%, #2c3a4f 0 18px, transparent 19px),
-                    radial-gradient(circle at 92% 55%, #232f42 0 16px, transparent 17px),
-                    radial-gradient(circle at 75% 90%, #1d2738 0 18px, transparent 19px),
-                    radial-gradient(circle at 45% 94%, #1d2738 0 20px, transparent 21px),
-                    linear-gradient(180deg, #2c3a4f 0%, #1b2432 100%) !important;
+                background: linear-gradient(180deg, #2c3a4f 0%, #1b2432 100%) !important;
             }
             </style>
             """,
@@ -336,9 +295,9 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
             .st-key-pill_wrap { background: #ffffff !important; border-color: rgba(15,23,42,0.1) !important; }
-            .st-key-pill_wrap .stTextInput input { background: #f8fafc !important; color: #111827 !important; }
+            .st-key-pill_wrap input { color: #111827 !important; }
             .st-key-composer_plus_btn button { background: #eef4ff !important; color: #0f172a !important; }
-            .st-key-composer_mic_btn button { background: #f1f5f9 !important; color: #0f172a !important; }
+            .st-key-composer_mic_btn button { color: #0f172a !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -978,6 +937,10 @@ if "google_user" not in st.session_state:
 
     if auth_step == "login":
         st.markdown('<div class="auth-heading">Login or Sign up</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="auth-sub">Login or sign up to keep your data private and safe. 🤍</div>',
+            unsafe_allow_html=True,
+        )
         if oauth_cfg["client_id"] and oauth_cfg["client_secret"] and oauth_cfg["redirect_uri"]:
             oauth_state = st.session_state.setdefault("oauth_state", secrets.token_urlsafe(24))
             with st.container(key="google_login_btn"):
@@ -987,6 +950,8 @@ if "google_user" not in st.session_state:
                 st.session_state["auth_step"] = "email"
                 st.rerun()
     elif auth_step == "email":
+        st.markdown('<div class="auth-heading">Login or Sign up</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-sub">Enter your email address to continue.</div>', unsafe_allow_html=True)
         email_val = st.text_input("Email Address", value=st.session_state.get("auth_email", ""), placeholder="you@example.com")
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
@@ -1003,6 +968,8 @@ if "google_user" not in st.session_state:
     elif auth_step == "password":
         email_norm = st.session_state.get("auth_email", "")
         existing = email_users.get(email_norm)
+        st.markdown(f'<div class="auth-heading">{"Sign In" if existing else "Create Password"}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="auth-sub">{email_norm}</div>', unsafe_allow_html=True)
         pwd = st.text_input("Password", type="password")
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
@@ -1030,6 +997,8 @@ if "google_user" not in st.session_state:
             st.rerun()
     elif auth_step == "otp":
         email_norm = st.session_state.get("auth_email", "")
+        st.markdown('<div class="auth-heading">Verification Code</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="auth-sub">Enter the 6-digit code sent to {email_norm}.</div>', unsafe_allow_html=True)
         code_input = st.text_input("Verification Code", max_chars=6)
         with st.container(key="auth_primary_btn"):
             if st.button("Next", use_container_width=True):
@@ -1045,6 +1014,8 @@ if "google_user" not in st.session_state:
             st.rerun()
     elif auth_step == "profile":
         email_norm = st.session_state.get("auth_email", "")
+        st.markdown('<div class="auth-heading">Your Name</div>', unsafe_allow_html=True)
+        st.markdown('<div class="auth-sub">Enter your details to finish setup.</div>', unsafe_allow_html=True)
         fn = st.text_input("First Name")
         ln = st.text_input("Last Name")
         with st.container(key="auth_primary_btn"):
