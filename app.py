@@ -66,7 +66,7 @@ TEXT_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
 PRO_TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
 IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 
-st.set_page_config(page_title=AI_NAME, page_icon="🤍🌙🌼", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
 st.markdown(
     """
@@ -649,20 +649,21 @@ def is_long_code_request(text: str) -> bool:
 
 def is_insult_or_creator_attack(text: str) -> bool:
     lowered = (text or "").lower()
-    words = re.findall(r"[a-z*]+|[\u0980-\u09FF]+", lowered)
-    insults = {
-        "stupid", "idiot", "dumb", "trash", "garbage", "useless", "moron", "loser", "scam", "fake", "suck", "sucks", "f*ck", "fuck", "bitch", "shit",
-        "faltu", "baje", "bolod", "gadha", "chora", "harami", "bokachoda", "pagol", "chagol", "bakwas",
-        "বাজে", "ফালতু", "চোর", "গাধা", "বলদ", "হারামি", "শুয়োর", "নর্দমা", "কুকুর", "অপদার্থ", "ভুয়া", "উল্টাপাল্টা", "খচ্চর", "পাগল", "ছাগল", "গোবর",
-    }
-    targets = {
-        "you", "your", "u", "ur", "thara", "masum", "ntx", "ai", "bot", "creator", "developer",
-        "tui", "tor", "toke", "tumi", "tomar", "tomake",
-        "তুই", "তোর", "তোকে", "তুমি", "তোমার", "তোমাকে", "আপনি", "আপনার", "থারা", "মাসুম", "ক্রিয়েটর",
-    }
-    if not any(w in insults for w in words): return False
-    # aimed at the AI/creator, or a bare insult such as "stupid" / "ফালতু"
-    return any(w in targets for w in words) or len(words) <= 2
+    words = set(re.findall(r"[a-z]+|[\u0980-\u09FF]+", lowered))
+    neg_words = {"stupid", "idiot", "dumb", "trash", "garbage", "useless", "moron", "loser", "scam", "fake", "suck", "worst", "bad",
+                 "fuck", "shit", "bitch", "chor", "harami", "bokachoda", "pagol", "bolod", "gadha", "chagol", "gobor", "faltu", "baje",
+                 "bakwas", "khara", "kharap", "ulta", "palta", "bhuya", "dhokha", "kuttar", "kutta", "shala", "khankir", "bekar"}
+    neg_bn = ("ফালতু", "বাজে", "খারাপ", "উল্টা", "পাল্টা", "ভুয়া", "চোর", "গাধা", "বলদ", "হারামি", "শুয়োর", "নর্দমা", "কুকুর",
+              "অপদার্থ", "খচ্চর", "পাগল", "ছাগল", "গোবর", "বেকার", "নষ্ট", "কুত্তা", "ধোঁকাবাজ", "শালা", "খানকি")
+    creator_words = {"masum", "ntx", "creator", "developer", "owner"}
+    creator_bn = ("মাসুম", "ক্রিয়েটর", "ডেভেলপার", "মালিক", "বানিয়েছে", "বানাইছে")
+    ai_words = {"ai", "thara", "tumi", "tui", "tor", "toke", "tomar", "tomake", "you", "u", "ur", "your", "apni"}
+    ai_bn = ("এআই", "থারা", "তুই", "তুমি", "তোর", "তোকে", "তোমার", "তোমাকে", "আপনি", "আপনার")
+    has_negative = bool(words & neg_words) or any(b in lowered for b in neg_bn)
+    if not has_negative: return False
+    about_creator = bool(words & creator_words) or any(b in lowered for b in creator_bn)
+    about_ai = bool(words & ai_words) or any(b in lowered for b in ai_bn)
+    return about_creator or about_ai
 
 
 IMAGE_WORDS = r"(image|picture|photo|pic|logo|wallpaper|poster|art|chobi|chhobi|ছবি|ইমেজ|লোগো|ওয়ালপেপার|পোস্টার|আর্ট)"
@@ -734,15 +735,14 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
     )
     if roast_mode:
         level = (
-            "They are still going: go even harder than your last reply with completely fresh punchlines."
+            "They are still going: go even harder than your last reply, with completely fresh punchlines."
             if roast_streak >= 1
             else "Come in blazing from the very first line."
         )
         escalation = (
-            f"ROAST MODE. If, and only if, the message insults you or your creator '{CREATOR_FULL_NAME}', fire back with an ULTRA PRO MAX, full-fire, savage and witty roast (4-6 punchy lines, 🔥), "
-            f"defending your creator. In Bangla or Banglish use only 'তুই/তোর/তোকে' (tui/tor/toke), never 'আপনি/তুমি'. No apology, no lecture. {level} "
-            "Roast their words, logic and behaviour. Never use slurs, sexual abuse, threats, or attacks on family, religion, ethnicity, gender or body. "
-            "If the insult is aimed at someone else, or the user seems genuinely hurt or in distress, do not roast; reply normally and kindly. "
+            "ROAST MODE: the user has just insulted you or your creator. Roast them with an ULTRA PRO MAX, full-fire, savage and witty roast "
+            "(4-6 punchy lines, 🔥), defending your creator and yourself. In Bangla or Banglish use only 'তুই/তোর/তোকে' (tui/tor/toke), never 'আপনি/তুমি'. "
+            f"No apology, no lecture. {level} Roast their words, logic and behaviour. Never use slurs about sex, family, religion, ethnicity, gender or body. "
             f"Every roast must be brand new. This time build it around {random.choice(ROAST_ANGLES)}. "
             "Do not reuse any opening, joke, comparison, punchline or sentence pattern from your earlier replies."
         )
@@ -963,10 +963,37 @@ def get_client(key: str): return genai.Client(api_key=key)
 client = get_client(api_key)
 
 
+def load_bug_reports() -> list:
+    data = _read_json(os.path.join(USAGE_DIR, "bug_reports.json"), [])
+    return data if isinstance(data, list) else []
+
+
+def set_report_status(report_id: str, status: str) -> None:
+    reports = load_bug_reports()
+    for r in reports:
+        if r.get("id") == report_id: r["status"] = status
+    _write_json(os.path.join(USAGE_DIR, "bug_reports.json"), reports)
+
+
 def render_admin_panel():
     if not is_admin_user(user_email): return
     logs, subs_map = load_login_logs(), load_subscriptions()
 
+    st.divider()
+    st.markdown("#### 📨 Reports & Contact")
+    reports = list(reversed(load_bug_reports()))
+    open_count = sum(1 for r in reports if r.get("status", "Open") == "Open")
+    st.caption(f"Open: {open_count} · Total: {len(reports)}")
+    if not reports: st.caption("No reports yet.")
+    for rep_item in reports[:50]:
+        with st.container(border=True):
+            st.text(f"{rep_item.get('full_name', '')} · {rep_item.get('email', '')}")
+            st.text(f"Topic: {rep_item.get('area', '')} · {rep_item.get('created_at', '')}")
+            st.text(f"Status: {rep_item.get('status', 'Open')}")
+            st.text(rep_item.get("details", ""))
+            if rep_item.get("status", "Open") == "Open":
+                if st.button("✅ Mark resolved", key=f"res_{rep_item['id']}", use_container_width=True): set_report_status(rep_item["id"], "Resolved"); st.rerun()
+            elif st.button("↩️ Reopen", key=f"reo_{rep_item['id']}", use_container_width=True): set_report_status(rep_item["id"], "Open"); st.rerun()
     st.divider()
     st.markdown("#### 💰 Payment Requests")
     pending = [i for i in load_manual_payments() if i["status"] == "pending"]
