@@ -66,7 +66,7 @@ TEXT_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
 PRO_TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
 IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 
-st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=AI_NAME, page_icon="🤍🌙🌼", initial_sidebar_state="collapsed")
 
 st.markdown(
     """
