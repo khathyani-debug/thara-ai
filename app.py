@@ -233,14 +233,11 @@ def normalize_badge_color(badge: str) -> str:
 
 
 def get_fb_badge_svg(badge_color: str) -> str:
-    """Thara's own verified badge: a shield with a check mark."""
     norm = normalize_badge_color(badge_color)
-    fill, edge = {"blue": ("#2563eb", "#1e40af"), "gold": ("#f5b800", "#b07d00"), "black": ("#1f2937", "#000000")}[norm]
-    return (
-        f'<span class="fb-verified-badge" title="Thara Verified"><svg viewBox="0 0 24 24">'
-        f'<path d="M12 1.5L21 5v6.5c0 5.5-3.800 9.300-9 11-5.200-1.700-9-5.500-9-11V5z" fill="{fill}" stroke="{edge}" stroke-width="1"/>'
-        '<path d="M7.500 12l3.200 3.200 6-6.200" fill="none" stroke="#ffffff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-    )
+    palette = {"blue": ("#0866FF", "#0052CC"), "gold": ("#F5B800", "#C98A00"), "black": ("#18191A", "#050505")}
+    fill_main, fill_shadow = palette[norm]
+    rosette = "M12 1.6l2.35 1.85 2.95-.42 1.25 2.72 2.72 1.25-.42 2.95L22.4 12l-1.85 2.35.42 2.95-2.72 1.25-1.25 2.72-2.95-.42L12 22.4l-2.35-1.85-2.95.42-1.25-2.72-2.72-1.25.42-2.95L1.6 12l1.85-2.35-.42-2.95 2.72-1.25 1.25-2.72 2.95.42L12 1.6z"
+    return f'<span class="fb-verified-badge" title="Thara Verified"><svg viewBox="0 0 24 24"><path d="{rosette}" fill="{fill_main}" stroke="{fill_shadow}" stroke-width="0.45"/><path d="M10.45 15.65l-3.1-3.1 1.4-1.4 1.7 1.7 4.95-4.95 1.4 1.4-6.35 6.35z" fill="#FFFFFF"/></svg></span>'
 
 
 def premium_heading(badge_color: str = "blue") -> str:
