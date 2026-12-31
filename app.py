@@ -66,7 +66,7 @@ TEXT_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
 PRO_TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
 IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 
-st.set_page_config(page_title=AI_NAME, page_icon="🤍🌙🌼", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
 st.markdown(
     """
@@ -90,6 +90,20 @@ st.markdown(
     .st-key-auth_secondary_btn button { background: #334155 !important; color: #f8fafc !important; border: none !important; border-radius: 14px !important; }
 
     .hide-pill .st-key-pill_wrap { display: none !important; }
+
+    @keyframes thara-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes thara-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
+    @keyframes thara-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+    .st-key-pill_wrap { animation: thara-fade 0.5s ease-out both; }
+    [data-testid="stDialog"] > div > div { animation: thara-pop 0.34s cubic-bezier(.2,.8,.2,1) both; }
+    [data-testid="stDialog"] [data-testid="stVerticalBlock"] > div { animation: thara-slide 0.4s ease-out both; }
+    .st-key-open_menu_btn button, .st-key-composer_plus_btn button, .st-key-composer_mic_btn button, .st-key-composer_send_btn button {
+        transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+    }
+    .st-key-open_menu_btn button:hover, .st-key-composer_plus_btn button:hover, .st-key-composer_mic_btn button:hover { transform: scale(1.1); }
+    .st-key-open_menu_btn button:active, .st-key-composer_send_btn button:active { transform: scale(0.92); }
+    .st-key-menu_premium_btn button, .st-key-back_to_chat_btn button { transition: transform 0.15s ease !important; }
+    .st-key-menu_premium_btn button:hover, .st-key-back_to_chat_btn button:hover { transform: translateY(-2px); }
 
     .st-key-open_menu_btn { position: fixed !important; top: 0.65rem !important; left: 0.8rem !important; z-index: 999990 !important; width: auto !important; }
     .st-key-open_menu_btn button {
@@ -743,7 +757,10 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
     )
     skills = (
         "You can solve homework and everyday problems step by step and check the final answer. When a picture or file is provided, "
-        "look at it carefully, read all visible text, and analyze it clearly. You can also create and edit images when asked."
+        "look at it carefully, read all visible text, and analyze it clearly. You can also create and edit images when asked. "
+        "Answer accurately, naturally and warmly, like a friendly expert teacher. For problems, show clear numbered steps and check the final answer before you write it. "
+        "For study questions, explain the idea simply first, then give a short example. Do not invent facts; if you are not sure, say so. "
+        "Write every word with correct spelling. In Banglish use standard, common spellings. Keep paragraphs short and easy to read on a phone."
     )
     if plan == "pro": skills += " This is a Premium user: give complete, detailed answers and write long code in full without skipping parts."
     if is_creator:
@@ -766,7 +783,7 @@ def _is_retryable_model_error(err: Exception) -> bool:
 
 def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_payload: list, max_tokens: int, temperature: float, allow_continuation: bool = False, models: list | None = None):
     for model_name in models or TEXT_MODELS:
-        for attempt in range(2):
+        for attempt in range(1):
             try:
                 full_chunks, continuation_round, current_contents = [], 0, list(contents_payload)
                 while True:
