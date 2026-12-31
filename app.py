@@ -40,11 +40,14 @@ PROMO_BLACK_DAYS = 15
 PROMO_BLUE_DAYS = 30
 
 CARD_PLAN_DURATIONS = {"7 Days": 7, "15 Days": 15, "1 Month": 30, "1 Year": 365}
+PLAN_PRICES_BDT = {"7 Days": 49, "15 Days": 99, "1 Month": 149, "1 Year": 1499}  # change to your own prices
+CARD_GATEWAYS = {"Visa": "visacard", "Mastercard": "mastercard", "Credit Card": "visacard,mastercard,amexcard", "Debit Card": "visacard,mastercard"}
+CARD_OPTIONS = ["Visa", "Mastercard", "Credit Card", "Debit Card"]
 BADGE_OPTIONS = ["Gold", "Blue", "Black"]
 
 FREE_DAILY_MSG_LIMIT = 70
-FREE_MAX_OUTPUT_TOKENS = 1600
-FREE_CODE_MAX_OUTPUT_TOKENS = 1200
+FREE_MAX_OUTPUT_TOKENS = 4000
+FREE_CODE_MAX_OUTPUT_TOKENS = 4000
 PRO_MAX_OUTPUT_TOKENS = 65536
 PRO_MAX_CONTINUATIONS = 25
 
@@ -52,13 +55,9 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
-TEXT_MODELS = [
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-]
-IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3.5-flash-image"]
+TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
+PRO_TEXT_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
 
@@ -426,6 +425,69 @@ def cancel_pro_subscription(email: str) -> None:
     _write_json(os.path.join(USAGE_DIR, "subscriptions.json"), subs)
 
 
+def get_sslcommerz_config() -> dict:
+    cfg = dict(st.secrets.get("sslcommerz", {}))
+    return {
+        "store_id": str(cfg.get("store_id", "")).strip(),
+        "store_password": str(cfg.get("store_password", "")).strip(),
+        "app_url": str(cfg.get("app_url", "")).strip(),
+        "phone": str(cfg.get("business_phone", "")).strip(),
+        "base": "https://securepay.sslcommerz.com",
+    }
+
+
+def load_payments() -> dict:
+    data = _read_json(os.path.join(USAGE_DIR, "payments.json"), {})
+    return data if isinstance(data, dict) else {}
+
+
+def save_payments(data: dict) -> None:
+    _write_json(os.path.join(USAGE_DIR, "payments.json"), data)
+
+
+def start_payment(cfg: dict, email: str, name: str, duration_label: str, card_type: str) -> tuple[str | None, str]:
+    tran_id = f"THARA{uuid.uuid4().hex[:18]}"
+    amount = PLAN_PRICES_BDT[duration_label]
+    payload = {
+        "store_id": cfg["store_id"], "store_passwd": cfg["store_password"], "total_amount": amount, "currency": "BDT", "tran_id": tran_id,
+        "success_url": cfg["app_url"], "fail_url": cfg["app_url"], "cancel_url": cfg["app_url"],
+        "cus_name": name, "cus_email": email, "cus_phone": cfg["phone"], "cus_add1": "Dhaka", "cus_city": "Dhaka", "cus_postcode": "1000", "cus_country": "Bangladesh",
+        "shipping_method": "NO", "product_name": f"Thara Premium {duration_label}", "product_category": "subscription", "product_profile": "non-physical-goods",
+        "multi_card_name": CARD_GATEWAYS[card_type],
+    }
+    try:
+        data = requests.post(f"{cfg['base']}/gwprocess/v4/api.php", data=payload, timeout=30).json()
+    except Exception as e:
+        return None, f"Could not reach the payment gateway: {e}"
+    if data.get("status") != "SUCCESS" or not data.get("GatewayPageURL"):
+        return None, data.get("failedreason") or "Payment session could not be created."
+    payments = load_payments()
+    payments[tran_id] = {"email": email, "duration_label": duration_label, "amount": amount, "status": "pending", "created_at": datetime.now().isoformat()}
+    save_payments(payments)
+    return data["GatewayPageURL"], ""
+
+
+def verify_payments(cfg: dict, email: str) -> bool:
+    """Ask SSLCOMMERZ directly whether any pending payment of this user succeeded."""
+    payments = load_payments()
+    for tran_id, order in payments.items():
+        if order.get("email") != email or order.get("status") != "pending":
+            continue
+        try:
+            data = requests.get(f"{cfg['base']}/validator/api/merchantTransIDvalidationAPI.php", params={"tran_id": tran_id, "store_id": cfg["store_id"], "store_passwd": cfg["store_password"], "format": "json"}, timeout=30).json()
+        except Exception:
+            continue
+        for item in data.get("element") or []:
+            paid = float(item.get("currency_amount") or item.get("amount") or 0)
+            if item.get("status") in ("VALID", "VALIDATED") and item.get("tran_id") == tran_id and paid >= order["amount"] and str(item.get("risk_level", "0")) != "1":
+                order["status"] = "paid"
+                save_payments(payments)
+                label = order["duration_label"]
+                activate_pro_subscription(email, "SSLCOMMERZ", "gold", CARD_PLAN_DURATIONS[label], label)
+                return True
+    return False
+
+
 def sanitize_user_id(raw_uid: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", (raw_uid or "").strip())[:32] or "guest"
 
@@ -545,15 +607,21 @@ def is_insult_or_creator_attack(text: str) -> bool:
     return any(w in targets for w in words) or len(words) <= 2
 
 
+IMAGE_WORDS = r"(image|picture|photo|pic|logo|wallpaper|poster|art|chobi|chhobi|ছবি|ইমেজ|লোগো|ওয়ালপেপার|পোস্টার|আর্ট)"
+CODE_WORDS = r"(code|html|css|python|app|website|কোড|অ্যাপ|ওয়েবসাইট)\b"
+
+
 def is_image_create_request(text: str) -> bool:
     lowered = (text or "").lower()
-    return bool(re.search(r"\b(create|generate|draw|make|design|render)\b.*\b(image|picture|photo|logo|wallpaper|art)\b|(ইমেজ|ছবি|লোগো|ওয়ালপেপার|আর্ট).*(বানা|তৈরি|আঁক|ডিজাইন)", lowered))
+    if re.search(CODE_WORDS, lowered): return False
+    verbs = r"(create|generate|draw|make|design|render|banao|banaw|baniye|toiri|aako|বানা|বানিয়ে|তৈরি|আঁক|ডিজাইন)"
+    return bool(re.search(rf"{verbs}.*{IMAGE_WORDS}|{IMAGE_WORDS}.*{verbs}", lowered))
 
 
 def is_image_edit_request(text: str) -> bool:
     lowered = (text or "").lower()
-    if any(k in lowered for k in ("solve", "homework", "chemistry", "physics", "math", "রসায়ন", "বাড়ির কাজ", "সমাধান")): return False
-    return bool(re.search(r"\b(retouch|upscale|colorize|remove background|change background)\b|\b(edit|enhance|fix)\b.*\b(image|photo|picture)\b", lowered))
+    if re.search(CODE_WORDS, lowered) or any(k in lowered for k in ("solve", "homework", "chemistry", "physics", "math", "রসায়ন", "বাড়ির কাজ", "সমাধান")): return False
+    return bool(re.search(r"\b(edit|retouch|enhance|upscale|colorize|remove|erase|replace|change|bodle)\b|background.*(koro|kore|daw|dao)|এডিট|সরিয়ে|মুছে|বদলে|পরিবর্তন|ব্যাকগ্রাউন্ড.*(কর|দা)", lowered))
 
 
 def find_latest_image_path(messages: list) -> str | None:
@@ -596,7 +664,7 @@ def generate_or_edit_image(client: genai.Client, media_dir: str, prompt: str, so
                         return out_path, (" ".join(caption_parts).strip() or "Here is your image.")
                     if getattr(part, "text", None): caption_parts.append(part.text.strip())
         except Exception: continue
-    return None, "Image generation/editing failed."
+    return None, "Image generation failed. The admin should check that billing is enabled for the Gemini API key."
 
 
 def build_system_instruction(plan: str, user_style: str = "english", roast_mode: bool = False, roast_streak: int = 0) -> str:
@@ -625,15 +693,20 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
         "praise them with over-the-top, fire-level enthusiasm (🔥) in the user's language. Praise their vision and the work of building you, "
         "but do not invent facts such as degrees, awards, jobs or personal details."
     )
-    return f"You are {AI_NAME}. 1. {style_rule} 2. {creator_rule} 3. {escalation} 4. Plan: '{plan.upper()}'."
+    skills = (
+        "You can solve homework and everyday problems step by step and check the final answer. When a picture or file is provided, "
+        "look at it carefully, read all visible text, and analyze it clearly. You can also create and edit images when asked."
+    )
+    if plan == "pro": skills += " This is a Premium user: give complete, detailed answers and write long code in full without skipping parts."
+    return f"You are {AI_NAME}. {skills} 1. {style_rule} 2. {creator_rule} 3. {escalation} 4. Plan: '{plan.upper()}'."
 
 
 def _is_retryable_model_error(err: Exception) -> bool:
     return any(c in str(err).upper() for c in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED"))
 
 
-def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_payload: list, max_tokens: int, temperature: float, allow_continuation: bool = False):
-    for model_name in TEXT_MODELS:
+def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_payload: list, max_tokens: int, temperature: float, allow_continuation: bool = False, models: list | None = None):
+    for model_name in models or TEXT_MODELS:
         for attempt in range(2):
             try:
                 full_chunks, continuation_round, current_contents = [], 0, list(contents_payload)
@@ -651,7 +724,7 @@ def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_
                     if not got_any: raise RuntimeError("empty stream")
                     if allow_continuation and "MAX_TOKENS" in (finish_reason or "") and continuation_round < PRO_MAX_CONTINUATIONS:
                         continuation_round += 1
-                        current_contents = ["Continue seamlessly from here:\n" + "".join(full_chunks)[-2500:]]
+                        current_contents = list(contents_payload) + ["Your answer so far was cut off. Continue exactly where it stops, without repeating anything:\n" + "".join(full_chunks)]
                         continue
                     break
                 return
@@ -820,30 +893,30 @@ def render_admin_panel():
     st.divider()
     st.markdown("#### 🛠️ User Control")
     target = st.text_input("User Gmail / Email", placeholder="user@gmail.com", key="admin_target").strip().lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", target):
-        if target: st.error("Enter a full email address.")
-        else: st.caption("Type an email and press Enter.")
-    else:
+    valid = bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", target))
+    if valid:
         info = get_user_subscription(target)
-        blocked = is_user_blocked(target)
-        seen = target in load_email_users() or any(i.get("email") == target for i in logs)
         with st.container(border=True):
             st.text(target)
-            if not seen: st.text("⚠️ No login found for this email yet")
             st.text(f"Plan: {info['plan'].upper()}" + (f" ({info['badge']})" if info["plan"] == "pro" else ""))
             if info["plan"] == "pro": st.text(f"Expires: {str(subs_map.get(target, {}).get('expires_at', ''))[:10]}")
-            st.text(f"Status: {'BLOCKED' if blocked else 'Active'}")
-        if blocked:
-            if st.button("✅ Unblock User", use_container_width=True): set_user_blocked(target, False); st.rerun()
-        elif st.button("🚫 Block User", use_container_width=True, disabled=is_admin_user(target)):
-            set_user_blocked(target, True); st.rerun()
-        days = int(st.number_input("Premium days", min_value=1, max_value=3650, value=30, step=1))
-        badge = st.selectbox("Badge color", BADGE_OPTIONS)
-        if st.button("👑 Give Premium", type="primary", use_container_width=True):
-            activate_pro_subscription(target, "ADMIN", badge, days, f"{days} Days")
-            st.session_state["status_toast"] = ("success", f"Premium given to {target}"); st.rerun()
-        if st.button("❌ Cancel Premium", use_container_width=True, disabled=info["plan"] != "pro"):
-            cancel_pro_subscription(target); st.session_state["status_toast"] = ("success", "Premium cancelled"); st.rerun()
+            st.text(f"Status: {'BLOCKED' if is_user_blocked(target) else 'Active'}")
+    days = int(st.number_input("Premium days", min_value=1, max_value=3650, value=30, step=1))
+    badge = st.selectbox("Badge color", BADGE_OPTIONS)
+    give = st.button("👑 Give Premium", type="primary", use_container_width=True)
+    cancel = st.button("❌ Cancel Premium", use_container_width=True)
+    block = st.button("🚫 Block User", use_container_width=True)
+    unblock = st.button("✅ Unblock User", use_container_width=True)
+    if give or cancel or block or unblock:
+        if not valid:
+            st.error("Type the user's full email in the box first.")
+        elif block and is_admin_user(target):
+            st.error("The admin account cannot be blocked.")
+        else:
+            if give: activate_pro_subscription(target, "ADMIN", badge, days, f"{days} Days"); done = "Premium given"
+            elif cancel: cancel_pro_subscription(target); done = "Premium cancelled"
+            else: set_user_blocked(target, block); done = "User blocked" if block else "User unblocked"
+            st.session_state["status_toast"] = ("success", f"{done}: {target}"); st.rerun()
 
     st.divider()
     st.markdown("#### 🕒 Login Details")
@@ -882,15 +955,44 @@ def render_settings_page():
 
 def render_checkout_page():
     if st.button("← Back to Premium", key="back_to_chat_btn"): st.session_state["active_page"] = "premium"; st.rerun()
-    st.markdown("### 👑 Get Premium")
-    duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()))
-    st.info("Online payment is not available yet. Send a request and the admin will activate Premium.")
-    st.link_button("✉️ Request Premium", f"mailto:{ADMIN_SUPPORT_EMAIL}?subject={quote('Premium request')}&body={quote(f'Account: {user_email}, Duration: {duration_label}')}", use_container_width=True)
+    st.markdown("### 𝚃𝙷𝙰𝚁𝙰 𝙿𝚁𝙴𝙼𝙸𝚄𝙼")
+    cfg = get_sslcommerz_config()
+    duration_label = st.selectbox("Duration", list(CARD_PLAN_DURATIONS.keys()), format_func=lambda d: f"{d} — ৳{PLAN_PRICES_BDT[d]}")
+    card_type = st.selectbox("Card Type", CARD_OPTIONS)
+    ready = bool(cfg["store_id"] and cfg["store_password"] and cfg["app_url"] and cfg["phone"])
+    url = ""
+    if ready:
+        choice = (user_email, duration_label, card_type)
+        saved = st.session_state.get("pay_session")
+        if not saved or saved[0] != choice:
+            url, err = start_payment(cfg, user_email, user_full_name, duration_label, card_type)
+            if url: st.session_state["pay_session"] = (choice, url)
+            else: st.error(err)
+        else:
+            url = saved[1]
+    else:
+        st.warning("Card payment is not available yet. Please contact the admin.")
+    if url:
+        st.link_button("💳 Pay with Card", url, type="primary", use_container_width=True)
+        st.caption("Card number, holder name and CVC are entered on the bank payment page. After paying, come back here and press Verify.")
+    else:
+        st.button("💳 Pay with Card", type="primary", use_container_width=True, disabled=True)
+    if ready and st.button("✅ Verify Payment", use_container_width=True):
+        if verify_payments(cfg, user_email):
+            st.session_state.pop("pay_session", None)
+            st.session_state["active_page"] = "premium"; st.session_state["status_toast"] = ("success", "Premium activated"); st.rerun()
+        else:
+            st.info("No successful payment found yet.")
 
 
 def render_premium_page():
     if st.button("← Back to Chat", key="back_to_chat_btn"): st.session_state["active_page"] = "chat"; st.rerun()
-    st.markdown("### ✨ THARA PREMIUM")
+    st.markdown("### 𝚃𝙷𝙰𝚁𝙰 𝙿𝚁𝙴𝙼𝙸𝚄𝙼")
+    st.markdown(
+        f"| Feature | Free | Premium |\n|---|---|---|\n| Messages per day | {FREE_DAILY_MSG_LIMIT} | Unlimited |\n"
+        "| Very long code | ❌ | ✅ |\n| Chat memory | Short | Long |\n| Stronger AI model | ❌ | ✅ |\n| Verified badge | ❌ | ✅ |"
+    )
+    if user_plan != "pro": st.caption(f"Used today: {get_daily_usage(user_id)} / {FREE_DAILY_MSG_LIMIT}")
     if user_plan == "pro":
         st.markdown(render_name_with_badge(user_full_name, True, user_badge), unsafe_allow_html=True)
         if st.button("Cancel Premium"): cancel_pro_subscription(user_email); st.rerun()
@@ -983,13 +1085,17 @@ pending_turn = st.session_state.get("pending_turn")
 if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
     clean_text, image_path, gemini_parts = pending_turn.get("clean_text", ""), pending_turn.get("image_path"), pending_turn.get("gemini_parts", [])
     prev_messages = messages[:-1]
-    want_edit = image_path is not None and is_image_edit_request(clean_text)
-    want_create = (not image_path) and is_image_create_request(clean_text)
+    wants_change, wants_new = is_image_edit_request(clean_text), is_image_create_request(clean_text)
+    if image_path:
+        want_edit = wants_change or wants_new
+    else:
+        want_edit = wants_change and bool(re.search(IMAGE_WORDS, clean_text.lower())) and find_latest_image_path(prev_messages) is not None
+    want_create = wants_new and not image_path and not want_edit
     with st.chat_message("assistant"):
         if want_edit or want_create:
             src_img = image_path or find_latest_image_path(prev_messages)
             with st.spinner("Generating / editing image..."):
-                out_img, note = generate_or_edit_image(client, media_dir, clean_text or "Enhance this image", source_image_path=src_img, is_edit=want_edit and src_img is not None)
+                out_img, note = generate_or_edit_image(client, media_dir, clean_text or "Enhance this image", source_image_path=src_img, is_edit=want_edit)
             render_message_content(note)
             if out_img: st.image(out_img, use_container_width=True)
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
@@ -1000,14 +1106,19 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
             roast_mode = is_insult_or_creator_attack(clean_text)
             roast_streak = sum(1 for m in prev_messages if m.get("role") == "user" and is_insult_or_creator_attack(m.get("content", "")))
             system_instruction = build_system_instruction(user_plan, user_style=detect_user_style(clean_text), roast_mode=roast_mode, roast_streak=roast_streak)
-            recent_messages = messages[-14:] if user_plan == "pro" else messages[-8:]
+            recent_messages = messages[-30:] if user_plan == "pro" else messages[-8:]
             history_lines = [f"{'User' if m['role'] == 'user' else 'Assistant'}: {m.get('content', '')}" for m in recent_messages[:-1]]
             task = ""
             if clean_text == "🎙️": task = " (Listen to the attached voice message and reply to it.)"
             elif clean_text.startswith("📎 "): task = " (Solve every question in the image step by step, or explain the file. Use the language written in it.)"
             contents_payload = (["Recent chat context:\n" + "\n".join(history_lines)] if history_lines else []) + [f"Current user message: {clean_text}{task}"] + gemini_parts
+            recent_image = find_latest_image_path(prev_messages[-4:])
+            if not gemini_parts and recent_image:
+                mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(os.path.splitext(recent_image)[1].lower(), "image/png")
+                with open(recent_image, "rb") as f:
+                    contents_payload += ["Most recent picture in this chat (use it only if the message is about it):", types.Part.from_bytes(data=f.read(), mime_type=mime)]
             max_tokens = PRO_MAX_OUTPUT_TOKENS if user_plan == "pro" else (FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS)
-            final_text = st.write_stream(stream_gemini_reply(client, system_instruction, contents_payload, max_tokens, 1.0 if roast_mode else float(user_settings.get("temperature", 0.9)), allow_continuation=(user_plan == "pro" and is_long_code_request(clean_text))))
+            final_text = st.write_stream(stream_gemini_reply(client, system_instruction, contents_payload, max_tokens, 1.0 if roast_mode else float(user_settings.get("temperature", 0.9)), allow_continuation=(user_plan == "pro"), models=PRO_TEXT_MODELS if user_plan == "pro" else TEXT_MODELS))
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
             messages.append({"role": "assistant", "content": (final_text or "").strip() or "No response received."})
     if user_plan != "pro": increment_daily_usage(user_id)
