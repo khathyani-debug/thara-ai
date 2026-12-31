@@ -61,8 +61,9 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 
-TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
-PRO_TEXT_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+# Only model IDs confirmed on Google's deprecations page as not shut down.
+TEXT_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
+PRO_TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
 IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 
 st.set_page_config(page_title=AI_NAME, page_icon="🤖", initial_sidebar_state="collapsed")
@@ -770,7 +771,8 @@ def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_
                 full_chunks, continuation_round, current_contents = [], 0, list(contents_payload)
                 while True:
                     got_any, finish_reason = False, None
-                    stream = client.models.generate_content_stream(model=model_name, contents=current_contents, config=types.GenerateContentConfig(system_instruction=system_instruction, max_output_tokens=max_tokens, temperature=temperature))
+                    thinking = types.ThinkingConfig(thinking_budget=0) if model_name.startswith("gemini-2.5") else None
+                    stream = client.models.generate_content_stream(model=model_name, contents=current_contents, config=types.GenerateContentConfig(system_instruction=system_instruction, max_output_tokens=max_tokens, temperature=temperature, thinking_config=thinking))
                     for chunk in stream:
                         txt = getattr(chunk, "text", None) or ""
                         if txt:
@@ -788,7 +790,7 @@ def stream_gemini_reply(client: genai.Client, system_instruction: str, contents_
                 return
             except Exception as e:
                 if _is_retryable_model_error(e) and attempt == 0:
-                    time.sleep(0.8)
+                    time.sleep(0.3)
                     continue
                 break
     yield "⚠️ Server is currently busy. Please try again in a moment."
@@ -1147,7 +1149,7 @@ def open_bug_report_dialog():
 
 
 if st.button("☰", key="open_menu_btn", help="Menu"): open_menu_dialog()
-if st.session_state.get("open_bug_dialog"): open_bug_report_dialog()
+if st.session_state.pop("open_bug_dialog", False): open_bug_report_dialog()
 
 active_page = st.session_state.setdefault("active_page", "chat")
 status_toast = st.session_state.pop("status_toast", None)
@@ -1221,13 +1223,17 @@ msg_counter = st.session_state.setdefault(f"msg_counter_{active_key}", 0)
 with st.container(key="pill_wrap"):
     c_plus, c_input, c_send, c_mic = st.columns([0.11, 0.65, 0.13, 0.11], vertical_alignment="center")
     with c_plus:
-        if st.button("+", key="composer_plus_btn", help="More options"): open_attach_dialog()
+        if st.button("+", key="composer_plus_btn", help="More options"): st.session_state["open_attach"] = True
     with c_input:
         typed_text = st.text_input("Message", placeholder="Ask Thara AI...", label_visibility="collapsed", key=f"composer_input_{active_key}_{msg_counter}")
     with c_send:
         submitted = st.button("➤", key="composer_send_btn", help="Send message")
     with c_mic:
-        if st.button("🎙️", key="composer_mic_btn", help="Record & send voice"): open_voice_dialog()
+        if st.button("🎙️", key="composer_mic_btn", help="Record & send voice"): st.session_state["open_voice"] = True
+
+
+if st.session_state.pop("open_attach", False): open_attach_dialog()
+if st.session_state.pop("open_voice", False): open_voice_dialog()
 
 if submitted and typed_text.strip():
     if enqueue_user_turn(user_id, user_plan, media_dir, st.session_state[chats_key], active_chat, typed_text.strip()):
