@@ -92,24 +92,6 @@ st.markdown(
     .hide-pill .st-key-pill_wrap { display: none !important; }
 
     @keyframes thara-fade { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes thara-rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
-    @keyframes thara-spring { 0% { opacity: 0; transform: translateY(26px) scale(0.9); } 60% { opacity: 1; transform: translateY(-4px) scale(1.012); } 100% { opacity: 1; transform: none; } }
-    @keyframes thara-bubble { 0% { opacity: 0; transform: translateX(-12px) scale(0.94); } 100% { opacity: 1; transform: none; } }
-    [data-testid="stElementContainer"]:not(.st-key-pill_wrap):not(.st-key-open_menu_btn) { animation: thara-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
-    [data-testid="stChatMessage"] { animation: thara-bubble 0.5s cubic-bezier(.2,.8,.2,1) both; }
-    [data-testid="stDialog"] > div > div { animation: thara-spring 0.55s cubic-bezier(.2,.8,.2,1) both; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"] { animation: thara-rise 0.5s cubic-bezier(.2,.8,.2,1) both; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(2) { animation-delay: 0.04s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(3) { animation-delay: 0.08s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(4) { animation-delay: 0.12s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(5) { animation-delay: 0.16s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(6) { animation-delay: 0.20s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(7) { animation-delay: 0.24s; }
-    [data-testid="stDialog"] [data-testid="stElementContainer"]:nth-child(8) { animation-delay: 0.28s; }
-    div[role="dialog"] { backdrop-filter: blur(8px) saturate(1.15); transition: backdrop-filter 0.3s ease; }
-    .stButton > button, .stLinkButton > a { transition: transform 0.2s cubic-bezier(.2,.8,.2,1), filter 0.2s ease, box-shadow 0.25s ease !important; }
-    .stButton > button:hover, .stLinkButton > a:hover { transform: translateY(-2px) scale(1.01); filter: brightness(1.05); box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16) !important; }
-    .stButton > button:active, .stLinkButton > a:active { transform: scale(0.96); transition-duration: 0.08s !important; }
     @keyframes thara-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
     @keyframes thara-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
     .st-key-pill_wrap { animation: thara-fade 0.5s ease-out both; }
@@ -409,12 +391,6 @@ def set_user_blocked(email: str, blocked: bool) -> None:
     _write_json(os.path.join(USAGE_DIR, "blocked_users.json"), data)
 
 
-def all_user_emails(logs: list, email_users: dict, blocked_map: dict, subs_map: dict) -> set:
-    emails = set(email_users) | set(blocked_map) | set(subs_map)
-    emails |= {str(i.get("email", "")).strip().lower() for i in logs if isinstance(i, dict)}
-    return {e for e in emails if e}
-
-
 def load_login_logs() -> list:
     data = _read_json(os.path.join(USAGE_DIR, "login_logs.json"), [])
     return data if isinstance(data, list) else []
@@ -671,46 +647,23 @@ def is_long_code_request(text: str) -> bool:
     return any(k in lowered for k in ("code", "python", "javascript", "html", "css", "react", "script", "lines", "project", "app", "কোড", "পাইথন", "প্রজেক্ট", "লাইন"))
 
 
-NEG_WORDS_EN = {"stupid", "idiot", "dumb", "trash", "garbage", "useless", "moron", "loser", "scam", "fake", "suck", "worst", "bad",
-                "fuck", "shit", "bitch", "chor", "harami", "bokachoda", "pagol", "bolod", "gadha", "chagol", "gobor", "faltu", "baje",
-                "bakwas", "khara", "kharap", "ulta", "palta", "bhuya", "dhokha", "kuttar", "kutta", "shala", "khankir", "bekar"}
-NEG_WORDS_BN = ("ফালতু", "বাজে", "খারাপ", "উল্টা", "পাল্টা", "ভুয়া", "চোর", "গাধা", "বলদ", "হারামি", "শুয়োর", "নর্দমা", "কুকুর",
-                "অপদার্থ", "খচ্চর", "পাগল", "ছাগল", "গোবর", "বেকার", "নষ্ট", "কুত্তা", "ধোঁকাবাজ", "শালা", "খানকি")
-TARGET_WORDS_EN = {"masum", "ntx", "creator", "developer", "owner", "ai", "thara", "tumi", "tui", "tor", "toke", "tomar", "tomake", "you", "u", "ur", "your", "apni"}
-TARGET_WORDS_BN = ("মাসুম", "ক্রিয়েটর", "ক্রিকেটার", "ডেভেলপার", "মালিক", "বানিয়েছে", "বানাইছে", "এআই", "থারা", "তুই", "তুমি", "তোর", "তোকে", "তোমার", "তোমাকে", "আপনি", "আপনার")
-
-
-def _tokens(text: str) -> set:
-    return set(re.findall(r"[a-z]+|[\u0980-\u09FF]+", (text or "").lower()))
-
-
-def has_negative_word(text: str) -> bool:
-    lowered = (text or "").lower()
-    return bool(_tokens(lowered) & NEG_WORDS_EN) or any(b in lowered for b in NEG_WORDS_BN)
-
-
-def targets_ai_or_creator(text: str) -> bool:
-    lowered = (text or "").lower()
-    return bool(_tokens(lowered) & TARGET_WORDS_EN) or any(b in lowered for b in TARGET_WORDS_BN)
-
-
 def is_insult_or_creator_attack(text: str) -> bool:
-    return has_negative_word(text) and targets_ai_or_creator(text)
-
-
-def classify_insult(client, text: str) -> bool:
-    """Used only when a negative word appears without a name: asks the model if the insult targets Thara AI or its creator."""
-    prompt = (
-        "Message: " + (text or "") + "\n"
-        "Does this message insult, mock or disrespect the AI assistant 'Thara AI' or its creator 'MASUM (NTX)', "
-        "including unnamed references such as 'this guy', 'he', 'your creator' or 'tor malik'? Answer only YES or NO."
-    )
-    try:
-        resp = client.models.generate_content(model="gemini-2.5-flash-lite", contents=[prompt],
-                                              config=types.GenerateContentConfig(max_output_tokens=4, temperature=0, thinking_config=types.ThinkingConfig(thinking_budget=0)))
-        return (resp.text or "").strip().upper().startswith("YES")
-    except Exception:
-        return False
+    lowered = (text or "").lower()
+    words = set(re.findall(r"[a-z]+|[\u0980-\u09FF]+", lowered))
+    neg_words = {"stupid", "idiot", "dumb", "trash", "garbage", "useless", "moron", "loser", "scam", "fake", "suck", "worst", "bad",
+                 "fuck", "shit", "bitch", "chor", "harami", "bokachoda", "pagol", "bolod", "gadha", "chagol", "gobor", "faltu", "baje",
+                 "bakwas", "khara", "kharap", "ulta", "palta", "bhuya", "dhokha", "kuttar", "kutta", "shala", "khankir", "bekar"}
+    neg_bn = ("ফালতু", "বাজে", "খারাপ", "উল্টা", "পাল্টা", "ভুয়া", "চোর", "গাধা", "বলদ", "হারামি", "শুয়োর", "নর্দমা", "কুকুর",
+              "অপদার্থ", "খচ্চর", "পাগল", "ছাগল", "গোবর", "বেকার", "নষ্ট", "কুত্তা", "ধোঁকাবাজ", "শালা", "খানকি")
+    creator_words = {"masum", "ntx", "creator", "developer", "owner"}
+    creator_bn = ("মাসুম", "ক্রিয়েটর", "ডেভেলপার", "মালিক", "বানিয়েছে", "বানাইছে")
+    ai_words = {"ai", "thara", "tumi", "tui", "tor", "toke", "tomar", "tomake", "you", "u", "ur", "your", "apni"}
+    ai_bn = ("এআই", "থারা", "তুই", "তুমি", "তোর", "তোকে", "তোমার", "তোমাকে", "আপনি", "আপনার")
+    has_negative = bool(words & neg_words) or any(b in lowered for b in neg_bn)
+    if not has_negative: return False
+    about_creator = bool(words & creator_words) or any(b in lowered for b in creator_bn)
+    about_ai = bool(words & ai_words) or any(b in lowered for b in ai_bn)
+    return about_creator or about_ai
 
 
 IMAGE_WORDS = r"(image|picture|photo|pic|logo|wallpaper|poster|art|chobi|chhobi|ছবি|ইমেজ|লোগো|ওয়ালপেপার|পোস্টার|আর্ট)"
@@ -1109,7 +1062,7 @@ def render_settings_page():
         st.divider()
         logs, email_users, blocked_map, subs_map = load_login_logs(), load_email_users(), load_blocked_users(), load_subscriptions()
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Total Users", len(all_user_emails(logs, email_users, blocked_map, subs_map)))
+        m1.metric("Total Users", len(email_users))
         m2.metric("Logins Today", sum(1 for i in logs if str(i.get("logged_in_at", "")).startswith(now_bd().strftime("%Y-%m-%d"))))
         m3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
         m4.metric("PRO Users", count_active_pro_users(subs_map))
@@ -1286,8 +1239,6 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
         else:
             is_creator = user_email == ADMIN_SUPPORT_EMAIL
             roast_mode = not is_creator and is_insult_or_creator_attack(clean_text)
-            if not roast_mode and not is_creator and has_negative_word(clean_text):
-                roast_mode = classify_insult(client, clean_text)
             roast_streak = sum(1 for m in prev_messages if m.get("role") == "user" and is_insult_or_creator_attack(m.get("content", "")))
             system_instruction = build_system_instruction(user_plan, user_style=detect_user_style(clean_text), roast_mode=roast_mode, roast_streak=roast_streak, is_creator=is_creator,
                                                   past_roasts=[messages[i + 1].get("content", "") for i, m in enumerate(prev_messages) if m.get("role") == "user" and is_insult_or_creator_attack(m.get("content", "")) and i + 1 < len(prev_messages)][-5:])
