@@ -92,7 +92,14 @@ st.markdown(
     .hide-pill .st-key-pill_wrap { display: none !important; }
 
     @keyframes thara-fade { from { opacity: 0; } to { opacity: 1; } }
-    [data-testid="stElementContainer"] { animation: thara-fade 0.4s ease-out both; }
+    @keyframes thara-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    [data-testid="stElementContainer"] { animation: thara-fade 0.45s ease-out both; }
+    [data-testid="stElementContainer"]:not(.st-key-pill_wrap):not(.st-key-open_menu_btn) { animation: thara-rise 0.55s cubic-bezier(.2,.8,.2,1) both; }
+    [data-testid="stChatMessage"] { animation: thara-rise 0.5s cubic-bezier(.2,.8,.2,1) both; }
+    div[role="dialog"] { backdrop-filter: blur(6px) saturate(1.1); transition: backdrop-filter 0.3s ease; }
+    .stButton > button, .stLinkButton > a { transition: transform 0.18s ease, filter 0.2s ease, box-shadow 0.2s ease !important; }
+    .stButton > button:hover, .stLinkButton > a:hover { transform: translateY(-1px); filter: brightness(1.04); box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14) !important; }
+    .stButton > button:active, .stLinkButton > a:active { transform: scale(0.98); }
     @keyframes thara-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
     @keyframes thara-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
     .st-key-pill_wrap { animation: thara-fade 0.5s ease-out both; }
@@ -663,7 +670,7 @@ def is_insult_or_creator_attack(text: str) -> bool:
     neg_bn = ("ফালতু", "বাজে", "খারাপ", "উল্টা", "পাল্টা", "ভুয়া", "চোর", "গাধা", "বলদ", "হারামি", "শুয়োর", "নর্দমা", "কুকুর",
               "অপদার্থ", "খচ্চর", "পাগল", "ছাগল", "গোবর", "বেকার", "নষ্ট", "কুত্তা", "ধোঁকাবাজ", "শালা", "খানকি")
     creator_words = {"masum", "ntx", "creator", "developer", "owner"}
-    creator_bn = ("মাসুম", "ক্রিয়েটর", "ডেভেলপার", "মালিক", "বানিয়েছে", "বানাইছে")
+    creator_bn = ("মাসুম", "ক্রিয়েটর", "ক্রিকেটার", "ডেভেলপার", "মালিক", "বানিয়েছে", "বানাইছে")
     ai_words = {"ai", "thara", "tumi", "tui", "tor", "toke", "tomar", "tomake", "you", "u", "ur", "your", "apni"}
     ai_bn = ("এআই", "থারা", "তুই", "তুমি", "তোর", "তোকে", "তোমার", "তোমাকে", "আপনি", "আপনার")
     has_negative = bool(words & neg_words) or any(b in lowered for b in neg_bn)
