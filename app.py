@@ -48,6 +48,7 @@ ROAST_ANGLES = [
     "a cricket commentary", "a breaking news report", "a teacher marking their exam paper", "a slow mobile internet connection",
     "a phone with 1% battery", "a movie trailer voice-over", "a doctor writing a silly prescription", "a market price comparison",
     "a software bug report", "a wedding announcement gone wrong", "a weather forecast", "a job interview rejection",
+    "a court cross-examination", "a comedy roast battle stage", "a 404 page not found error",
 ]
 BADGE_OPTIONS = ["Gold", "Blue", "Black"]
 
@@ -249,7 +250,7 @@ def apply_theme_css(theme_mode: str) -> None:
             <style>
             .stApp { background-color: #ffffff !important; color: #111827 !important; }
             .st-key-pill_wrap { background: #f1f3f6 !important; border-color: rgba(15,23,42,0.1) !important; }
-                        .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #0f172a !important; }
+            .st-key-composer_plus_btn button, .st-key-composer_mic_btn button { color: #0f172a !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -695,7 +696,10 @@ def targets_ai_or_creator(text: str) -> bool:
 
 
 def is_insult_or_creator_attack(text: str) -> bool:
-    return has_negative_word(text) and targets_ai_or_creator(text)
+    # Roast if attacking AI, creator, or both together with negative/abusive words
+    lowered = (text or "").lower()
+    direct_attack = bool(re.search(r"\b(fuck you|f\*ck you|screw you|idiot ai|trash ai|garbage ai|fake ai)\b|(তোকে|তোর এআই|এআইটা).*(বাজে|ফালতু|চোর|গাধা|বলদ|পাগল|ছাগল)", lowered))
+    return direct_attack or (has_negative_word(text) and targets_ai_or_creator(text))
 
 
 def classify_insult(client, text: str) -> bool:
@@ -782,14 +786,15 @@ def build_system_instruction(plan: str, user_style: str = "english", roast_mode:
     )
     if roast_mode:
         level = (
-            "They are still going: go even harder than your last reply, with completely fresh punchlines."
+            "They are still going: escalate to NUCLEAR roast mode—even sharper, faster, more humiliating comebacks with zero mercy."
             if roast_streak >= 1
-            else "Come in blazing from the very first line."
+            else "Come in blazing from the very first line with maximum attitude."
         )
         escalation = (
-            "ROAST MODE: the user has just insulted you or your creator. Roast them with an ULTRA PRO MAX, full-fire, savage and witty roast "
-            "(4-6 punchy lines, 🔥), defending your creator and yourself. In Bangla or Banglish use only 'তুই/তোর/তোকে' (tui/tor/toke), never 'আপনি/তুমি'. "
-            f"No apology, no lecture. {level} Roast their words, logic and behaviour. Never use slurs about sex, family, religion, ethnicity, gender or body. "
+            "ROAST MODE: the user has insulted you, your creator MASUM (NTX), or both. Destroy them with an ULTRA PRO MAX, "
+            "full-fire, ruthless and razor-sharp roast (5-7 punchy lines, 🔥🔥), defending your creator and yourself like a boss. "
+            "In Bangla or Banglish use strictly 'তুই/তোর/তোকে' (tui/tor/toke), NEVER 'আপনি/তুমি'. "
+            f"No apology, no mercy, no lecture. {level} Mock their logic, confidence and comeback attempt. Never use slurs about sex, family, religion, ethnicity, gender or body. "
             f"Every roast must be brand new. This time build it around {random.choice(ROAST_ANGLES)}. "
             "Do not reuse any opening, joke, comparison, punchline or sentence pattern from your earlier replies."
         )
@@ -1303,7 +1308,7 @@ if pending_turn and pending_turn.get("chat_id") == st.session_state[active_key]:
                 with open(recent_image, "rb") as f:
                     contents_payload += ["Most recent picture in this chat (use it only if the message is about it):", types.Part.from_bytes(data=f.read(), mime_type=mime)]
             max_tokens = PRO_MAX_OUTPUT_TOKENS if user_plan == "pro" else (FREE_CODE_MAX_OUTPUT_TOKENS if is_long_code_request(clean_text) else FREE_MAX_OUTPUT_TOKENS)
-            final_text = st.write_stream(stream_gemini_reply(client, system_instruction, contents_payload, max_tokens, 1.3 if roast_mode else float(user_settings.get("temperature", 0.9)), allow_continuation=(user_plan == "pro"), models=PRO_TEXT_MODELS if user_plan == "pro" else TEXT_MODELS))
+            final_text = st.write_stream(stream_gemini_reply(client, system_instruction, contents_payload, max_tokens, 1.45 if roast_mode else float(user_settings.get("temperature", 0.9)), allow_continuation=(user_plan == "pro"), models=PRO_TEXT_MODELS if user_plan == "pro" else TEXT_MODELS))
             st.markdown('<div class="ai-disclaimer">Thara AI can make mistakes.</div>', unsafe_allow_html=True)
             messages.append({"role": "assistant", "content": (final_text or "").strip() or "No response received."})
     if user_plan != "pro": increment_daily_usage(user_id)
