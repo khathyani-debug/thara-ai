@@ -92,6 +92,7 @@ st.markdown(
     .hide-pill .st-key-pill_wrap { display: none !important; }
 
     @keyframes thara-fade { from { opacity: 0; } to { opacity: 1; } }
+    [data-testid="stElementContainer"] { animation: thara-fade 0.4s ease-out both; }
     @keyframes thara-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
     @keyframes thara-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
     .st-key-pill_wrap { animation: thara-fade 0.5s ease-out both; }
@@ -389,6 +390,12 @@ def set_user_blocked(email: str, blocked: bool) -> None:
     data = load_blocked_users()
     data[(email or "").strip().lower()] = {"blocked": blocked, "updated_at": datetime.now().isoformat()}
     _write_json(os.path.join(USAGE_DIR, "blocked_users.json"), data)
+
+
+def all_user_emails(logs: list, email_users: dict, blocked_map: dict, subs_map: dict) -> set:
+    emails = set(email_users) | set(blocked_map) | set(subs_map)
+    emails |= {str(i.get("email", "")).strip().lower() for i in logs if isinstance(i, dict)}
+    return {e for e in emails if e}
 
 
 def load_login_logs() -> list:
@@ -1062,7 +1069,7 @@ def render_settings_page():
         st.divider()
         logs, email_users, blocked_map, subs_map = load_login_logs(), load_email_users(), load_blocked_users(), load_subscriptions()
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Total Users", len(email_users))
+        m1.metric("Total Users", len(all_user_emails(logs, email_users, blocked_map, subs_map)))
         m2.metric("Logins Today", sum(1 for i in logs if str(i.get("logged_in_at", "")).startswith(now_bd().strftime("%Y-%m-%d"))))
         m3.metric("Blocked Users", sum(1 for v in blocked_map.values() if isinstance(v, dict) and v.get("blocked")))
         m4.metric("PRO Users", count_active_pro_users(subs_map))
